@@ -410,4 +410,60 @@ dan melihat bentuk kurva respon level sump tank secara visual!`,
       explanation: 'Kontrol P saja umumnya menyisakan offset (steady-state error). Bagian Integral (I) mengakumulasi error yang tersisa hingga PV benar-benar menyentuh SP.',
     },
   },
+  {
+    id: 'm8',
+    level: 'Menengah',
+    duration: '15 mnt',
+    title: 'Komunikasi Industri & Jaringan Plant',
+    summary: 'Dasar TCP/IP, Modbus TCP/RTU, PROFINET, EtherNet/IP, OPC UA, dan HART di area process plant.',
+    bodyHtml: `
+      <p>Di process plant modern, PLC tidak bekerja sendirian. Ia bertukar data terus-menerus dengan <strong>Remote I/O, VFD/Inverter, Power Meter, HMI, dan SCADA Server</strong> menggunakan protokol komunikasi industri:</p>
+      <ul>
+        <li><strong>TCP/IP (Ethernet)</strong>: Fondasi utama jaringan plant. Pastikan IP address laptop dan PLC berada di <em>subnet</em> yang sama saat commissioning/troubleshooting.</li>
+        <li><strong>Modbus TCP (Port 502) &amp; RTU (RS-485)</strong>: Protokol terbuka paling populer untuk membaca data power meter, VFD, dan integrasi antar PLC beda merek.</li>
+        <li><strong>PROFINET</strong>: Standar real-time utama di ekosistem <strong>Siemens</strong> (memakai <em>Device Name</em> + file <em>GSDML</em>).</li>
+        <li><strong>EtherNet/IP (CIP)</strong>: Sangat dominan pada <strong>Allen-Bradley/Rockwell</strong> &amp; Omron NX di tambang besar (file <em>EDS</em>, port TCP 44818 / UDP 2222).</li>
+        <li><strong>OPC UA (Port 4840)</strong>: Standar aman dan terenkripsi untuk mengirim data dari PLC/DCS ke SCADA, Historian, dan dashboard produksi.</li>
+        <li><strong>HART &amp; CC-Link</strong>: HART menumpangkan diagnostik digital di atas loop 4–20 mA; CC-Link umum di ekosistem Mitsubishi.</li>
+      </ul>
+      <div class="callout">
+        <strong>Praktik Langsung:</strong> Buka menu <strong>Komunikasi Industri</strong> di sidebar untuk mencoba <em>Modbus TCP Frame Explorer</em> dan <em>Cek Subnet IP (Laptop ↔ PLC)</em>.
+      </div>
+    `,
+    rungs: [
+      {
+        number: '000',
+        comment: 'Deteksi timeout komunikasi (Comm_Fault) agar plant tetap fail-safe',
+        power: false,
+        elements: [
+          { type: 'NO', addr: '{{MEM:7}}', label: 'Comm_Timeout' },
+          { type: 'COIL', addr: '{{OUT:5}}', label: 'ALM_CommLost' },
+        ],
+      },
+    ],
+    stCode: `// Contoh penanganan status komunikasi Modbus TCP / Fieldbus
+IF NOT Comm_Heartbeat_OK THEN
+    {{TMR:1}}(IN := TRUE, PT := T#3s);
+ELSE
+    {{TMR:1}}(IN := FALSE);
+END_IF;
+
+// Jika koneksi putus > 3 detik, aktifkan alarm komunikasi
+{{OUT:5}} := {{TMR:1}}.Q;`,
+    fbdText: `[ VFD / Power Meter ] <--(Modbus TCP :502 / EtherNet/IP / PROFINET)--> [ PLC ]
+                                                                           |
+                                                                    (OPC UA :4840)
+                                                                           v
+                                                                 [ SCADA / Historian ]`,
+    quiz: {
+      question: 'Port TCP standar yang digunakan oleh Modbus TCP dan OPC UA secara berurutan adalah...',
+      options: [
+        'Port 80 dan Port 443',
+        'Port 502 (Modbus TCP) dan Port 4840 (OPC UA)',
+        'Port 22 dan Port 21',
+      ],
+      answer: 1,
+      explanation: 'Modbus TCP selalu menggunakan port 502 secara default, sedangkan OPC UA menggunakan port 4840. Mengetahui port ini sangat berguna saat memeriksa firewall jaringan OT.',
+    },
+  },
 ];

@@ -9,6 +9,7 @@ import { renderLadderSVG } from './ladder-renderer.js';
 import { mountLadderSim, stopLadderSim } from './ladder-sim.js';
 import { mountPlantSim, stopPlantSim } from './plant-sim.js';
 import { mountAnalogPid } from './analog-pid.js';
+import { mountCommsLab } from './comms-lab.js';
 
 const STORAGE_KEY = 'plc_process_plant_lab_v1';
 
@@ -171,7 +172,7 @@ function renderHome() {
       <div class="track-card">
         <span class="tag tag-blue" style="align-self:flex-start;">Track 1 · Basic → Menengah</span>
         <h3>Materi LD / ST / FBD</h3>
-        <p>7 modul terstruktur mulai dari sinyal DI/DO, <em>seal-in</em> motor, Timer/Counter, <em>interlock</em>, transisi ke Structured Text, <em>sequence</em> konveyor, hingga scaling analog &amp; PID.</p>
+        <p>8 modul terstruktur mulai dari sinyal DI/DO, <em>seal-in</em> motor, Timer/Counter, <em>interlock</em>, ST &amp; FBD, <em>sequence</em> konveyor, analog &amp; PID, hingga komunikasi industri.</p>
         <button class="btn btn-secondary btn-sm" data-go="curriculum">Buka Materi →</button>
       </div>
       <div class="track-card">
@@ -182,9 +183,12 @@ function renderHome() {
       </div>
       <div class="track-card">
         <span class="tag tag-amber" style="align-self:flex-start;">Track 3 · Lapangan</span>
-        <h3>Tantangan Debugging</h3>
-        <p>5 studi kasus nyata seperti <em>Double Coil Syndrome</em>, E-Stop terbalik, lupa <em>RST</em> pada latch, dan urutan stop konveyor yang salah.</p>
-        <button class="btn btn-secondary btn-sm" data-go="debug">Latih Troubleshooting →</button>
+        <h3>Komunikasi &amp; Debugging</h3>
+        <p>Pahami TCP/IP, Modbus TCP/RTU, PROFINET, EtherNet/IP, dan OPC UA, serta latih 5 studi kasus <em>troubleshooting</em> nyata lapangan.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" data-go="comms">Lab Komunikasi</button>
+          <button class="btn btn-secondary btn-sm" data-go="debug">Debugging →</button>
+        </div>
       </div>
     </div>
 
@@ -557,6 +561,9 @@ function renderCurrentView() {
       break;
     case 'analog-pid':
       mountAnalogPid(mainContent, appState.progress.vendor);
+      break;
+    case 'comms':
+      mountCommsLab(mainContent, appState.progress.vendor);
       break;
     case 'debug':
       renderDebug();
