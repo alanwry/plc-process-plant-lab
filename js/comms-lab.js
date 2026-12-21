@@ -276,10 +276,10 @@ export function mountCommsLab(container, vendorId) {
           <div>
             <label style="font-size:11.5px;font-weight:700;color:var(--ink-muted)">Function Code (FC)</label>
             <select id="mbFcSel" class="num-input">
-              <option value="1" ${state.mbFc === 1 ? 'selected' : ''}>FC01 — Read Coils (0x)</option>
-              <option value="3" ${state.mbFc === 3 ? 'selected' : ''}>FC03 — Read Holding Reg (4x)</option>
-              <option value="6" ${state.mbFc === 6 ? 'selected' : ''}>FC06 — Write Single Reg</option>
-              <option value="16" ${state.mbFc === 16 ? 'selected' : ''}>FC16 — Write Multi Reg</option>
+              <option value="1" ${state.mbFc === 1 ? 'selected' : ''}>FC01 Read Coils (0x)</option>
+              <option value="3" ${state.mbFc === 3 ? 'selected' : ''}>FC03 Read Holding (4x)</option>
+              <option value="6" ${state.mbFc === 6 ? 'selected' : ''}>FC06 Write Single</option>
+              <option value="16" ${state.mbFc === 16 ? 'selected' : ''}>FC16 Write Multiple</option>
             </select>
           </div>
           <div>

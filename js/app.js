@@ -583,7 +583,7 @@ function renderGlossary() {
           <div class="surface-title">1. Glosarium Istilah (Bahasa Teknis ↔ Bahasa Umum)</div>
           <div class="surface-subtitle">Cari istilah yang belum akrab agar cepat paham saat membaca program atau diskusi di plant.</div>
         </div>
-        <input type="text" id="glossarySearch" class="num-input" style="max-width:260px;" placeholder="Cari istilah (mis. latch, dry-run)..." />
+        <input type="text" id="glossarySearch" class="num-input" style="max-width:300px;" placeholder="Cari istilah (mis. latch, dry-run)..." />
       </div>
       <div class="table-wrap">
         <table class="data-table">
