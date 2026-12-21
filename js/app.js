@@ -10,6 +10,9 @@ import { mountLadderSim, stopLadderSim } from './ladder-sim.js';
 import { mountPlantSim, stopPlantSim } from './plant-sim.js';
 import { mountAnalogPid } from './analog-pid.js';
 import { mountCommsLab } from './comms-lab.js';
+import { mountLadderEditor, stopLadderEditor } from './ladder-editor.js';
+import { renderModuleVisual } from './module-visuals.js';
+import { OFFICIAL_REFERENCES, GLOSSARY_TERMS, getReferencesByIds } from './references-data.js';
 
 const STORAGE_KEY = 'plc_process_plant_lab_v1';
 
@@ -107,6 +110,7 @@ function updateChrome() {
 function navigate(view) {
   stopLadderSim();
   stopPlantSim();
+  stopLadderEditor();
   appState.view = view;
   closeMobileMenu();
   renderCurrentView();
@@ -177,9 +181,12 @@ function renderHome() {
       </div>
       <div class="track-card">
         <span class="tag tag-green" style="align-self:flex-start;">Track 2 · Interaktif</span>
-        <h3>Simulator Ladder &amp; Plant</h3>
-        <p>Jalankan rangkaian PLC secara real-time, uji skema pompa <em>duty/standby</em> di <em>sump tank</em>, kalkulasi 4–20 mA, dan eksperimen kurva tuning PID.</p>
-        <button class="btn btn-secondary btn-sm" data-go="plant-sim">Jalankan Simulasi →</button>
+        <h3>Simulator &amp; Editor Ladder</h3>
+        <p>Jalankan simulasi PLC real-time, gambar sendiri rung Ladder Diagram (<em>live test</em> + auto ST), uji pompa <em>duty/standby</em>, 4–20 mA, dan PID.</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" data-go="ladder-editor">Editor Manual</button>
+          <button class="btn btn-secondary btn-sm" data-go="plant-sim">Process Plant →</button>
+        </div>
       </div>
       <div class="track-card">
         <span class="tag tag-amber" style="align-self:flex-start;">Track 3 · Lapangan</span>
@@ -234,6 +241,18 @@ function renderCurriculum() {
   const resolvedSt = resolveAddrTokens(mod.stCode, v.id);
   const resolvedFbd = resolveAddrTokens(mod.fbdText, v.id);
   const resolvedRungs = resolveRungs(mod.rungs, v.id);
+  const moduleVisualHtml = renderModuleVisual(mod.id, v.id);
+  const moduleRefs = getReferencesByIds(mod.refs || []);
+  const moduleRefsHtml = moduleRefs.length
+    ? `
+      <div style="margin-top:16px;padding:12px 14px;background:var(--bg-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);">
+        <div style="font-size:11.5px;font-weight:700;text-transform:uppercase;color:var(--ink-muted);margin-bottom:6px;">Sumber Referensi Modul</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${moduleRefs.map((ref) => `<a href="${ref.url}" target="_blank" rel="noopener noreferrer" class="tag tag-blue" style="text-decoration:none;">${ref.org}: ${ref.title.split('—')[0].trim()} ↗</a>`).join('')}
+        </div>
+      </div>
+    `
+    : '';
 
   let codeViewHtml = '';
   if (appState.activeLang === 'ld') {
@@ -247,7 +266,7 @@ function renderCurriculum() {
   mainContent.innerHTML = `
     <div class="page-header">
       <h1>Materi Pemrograman PLC (Basic → Menengah)</h1>
-      <p>Semua contoh kode dan alamat mengikuti format <strong>${v.name}</strong> (${v.ide}).</p>
+      <p>Semua contoh kode, gambar konsep, dan alamat mengikuti format <strong>${v.name}</strong> (${v.ide}).</p>
     </div>
 
     <div class="curriculum-layout">
@@ -283,6 +302,11 @@ function renderCurriculum() {
 
         <div class="lesson-body">${resolvedBody}</div>
 
+        <div style="margin:14px 0 18px;">
+          <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--ink-muted);margin-bottom:6px;">Ilustrasi Visual Konsep</div>
+          ${moduleVisualHtml}
+        </div>
+
         <div style="margin-top:18px;">
           <div class="surface-header" style="margin-bottom:10px;">
             <strong style="font-size:13.5px;">Contoh Implementasi (${v.shortName})</strong>
@@ -294,6 +318,8 @@ function renderCurriculum() {
           </div>
           ${codeViewHtml}
         </div>
+
+        ${moduleRefsHtml}
 
         <div class="quiz-box">
           <div style="font-size:12px;font-weight:700;text-transform:uppercase;color:var(--accent);margin-bottom:4px;">Cek Pemahaman</div>
@@ -542,6 +568,81 @@ function renderReference() {
 }
 
 /* ==========================================================================
+   VIEW 8: Glosarium Istilah & Sumber Referensi Resmi
+   ========================================================================== */
+function renderGlossary() {
+  mainContent.innerHTML = `
+    <div class="page-header">
+      <h1>Glosarium Istilah &amp; Sumber Referensi</h1>
+      <p>Padanan bahasa umum untuk istilah teknis PLC/process plant yang sering ditemui di lapangan, serta daftar dokumentasi resmi yang menjadi acuan materi.</p>
+    </div>
+
+    <div class="surface">
+      <div class="surface-header">
+        <div>
+          <div class="surface-title">1. Glosarium Istilah (Bahasa Teknis ↔ Bahasa Umum)</div>
+          <div class="surface-subtitle">Cari istilah yang belum akrab agar cepat paham saat membaca program atau diskusi di plant.</div>
+        </div>
+        <input type="text" id="glossarySearch" class="num-input" style="max-width:260px;" placeholder="Cari istilah (mis. latch, dry-run)..." />
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Istilah Teknis</th>
+              <th>Arti Bahasa Umum</th>
+              <th>Penjelasan Singkat</th>
+            </tr>
+          </thead>
+          <tbody id="glossaryBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="surface">
+      <div class="surface-header">
+        <div>
+          <div class="surface-title">2. Sumber Referensi &amp; Dokumentasi Resmi</div>
+          <div class="surface-subtitle">Tautan langsung ke panduan standar internasional dan manual vendor PLC.</div>
+        </div>
+      </div>
+      <div class="grid-auto">
+        ${OFFICIAL_REFERENCES.map((ref) => `
+          <div style="background:var(--bg-subtle);border:1px solid var(--border-subtle);border-radius:var(--radius-sm);padding:14px;display:flex;flex-direction:column;gap:6px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+              <strong style="font-size:13.5px;line-height:1.3;">${ref.title}</strong>
+              <span class="tag tag-slate" style="font-size:10px;">${ref.category}</span>
+            </div>
+            <div style="font-size:11.5px;color:var(--accent);font-weight:600;">${ref.org}</div>
+            <p style="font-size:12.5px;flex:1;">${ref.desc}</p>
+            <a href="${ref.url}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm" style="align-self:flex-start;text-decoration:none;margin-top:4px;">Buka Sumber ↗</a>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+
+  function drawRows(q = '') {
+    const query = q.trim().toLowerCase();
+    const filtered = GLOSSARY_TERMS.filter(
+      (g) => !query || g.term.toLowerCase().includes(query) || g.plain.toLowerCase().includes(query) || g.desc.toLowerCase().includes(query)
+    );
+    mainContent.querySelector('#glossaryBody').innerHTML = filtered.length
+      ? filtered.map((g) => `
+          <tr>
+            <td><strong>${g.term}</strong></td>
+            <td><span class="tag tag-blue">${g.plain}</span></td>
+            <td style="font-size:13px;">${g.desc}</td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="3" style="text-align:center;color:var(--ink-muted);padding:18px;">Tidak ada istilah yang cocok dengan "${q}".</td></tr>`;
+  }
+
+  drawRows('');
+  mainContent.querySelector('#glossarySearch').addEventListener('input', (e) => drawRows(e.target.value));
+}
+
+/* ==========================================================================
    Router & Event Wiring
    ========================================================================== */
 function renderCurrentView() {
@@ -555,6 +656,9 @@ function renderCurrentView() {
       break;
     case 'ladder-sim':
       mountLadderSim(mainContent, appState.progress.vendor);
+      break;
+    case 'ladder-editor':
+      mountLadderEditor(mainContent, appState.progress.vendor);
       break;
     case 'plant-sim':
       mountPlantSim(mainContent, appState.progress.vendor);
@@ -571,6 +675,9 @@ function renderCurrentView() {
     case 'reference':
       renderReference();
       break;
+    case 'glossary':
+      renderGlossary();
+      break;
     default:
       renderHome();
   }
@@ -585,6 +692,7 @@ vendorSelect.addEventListener('change', (e) => {
   saveProgress();
   stopLadderSim();
   stopPlantSim();
+  stopLadderEditor();
   renderCurrentView();
 });
 
