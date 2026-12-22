@@ -436,6 +436,57 @@ export function renderModuleVisual(moduleId, vendorId) {
     `;
   }
 
+  if (moduleId === 'm4b') {
+    return `
+      <svg viewBox="0 0 680 156" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">
+        <text x="340" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">PERBEDAAN PERMISSIVE vs PROCESS INTERLOCK vs SAFETY TRIP</text>
+        <rect x="22" y="34" width="198" height="106" rx="6" fill="#e6f2fa" stroke="#0b5c8e" stroke-width="1.6"/>
+        <text x="121" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0b5c8e">1. PERMISSIVE</text>
+        <text x="121" y="72" text-anchor="middle" font-size="9" fill="#334155">Cek HANYA saat Start</text>
+        <text x="121" y="88" text-anchor="middle" font-size="9" fill="#334155">Hilang saat jalan → TETAP RUN</text>
+        <text x="121" y="108" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0b5c8e">Contoh: Level Sump ≥ 40%</text>
+        <text x="121" y="124" text-anchor="middle" font-size="8.5" fill="#475569">Posisi: Seri tombol Start</text>
+
+        <rect x="241" y="34" width="198" height="106" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+        <text x="340" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">2. PROCESS INTERLOCK</text>
+        <text x="340" y="72" text-anchor="middle" font-size="9" fill="#334155">Cek TERUS saat jalan</text>
+        <text x="340" y="88" text-anchor="middle" font-size="9" fill="#334155">Hilang saat jalan → STOP</text>
+        <text x="340" y="108" text-anchor="middle" font-size="8.8" font-weight="700" fill="#b45309">Contoh: Hilir CV-102 / Seal Water</text>
+        <text x="340" y="124" text-anchor="middle" font-size="8.5" fill="#475569">Posisi: Jalur utama koil</text>
+
+        <rect x="460" y="34" width="198" height="106" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+        <text x="559" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">3. SAFETY TRIP (LATCH)</text>
+        <text x="559" y="72" text-anchor="middle" font-size="9" fill="#334155">Stop Seketika + TERKUNCI</text>
+        <text x="559" y="88" text-anchor="middle" font-size="9" fill="#334155">Wajib tombol RESET</text>
+        <text x="559" y="108" text-anchor="middle" font-size="8.8" font-weight="700" fill="#dc2626">Contoh: E-Stop, Overload, Temp HH</text>
+        <text x="559" y="124" text-anchor="middle" font-size="8.5" fill="#475569">Posisi: Jalur utama + Latch</text>
+      </svg>
+    `;
+  }
+
+  if (moduleId === 'm6b') {
+    return `
+      <svg viewBox="0 0 680 154" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">
+        <text x="340" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">URUTAN AUTO SEQUENCE: START HILIR→HULU &amp; NORMAL STOP PURGE</text>
+        ${[
+          { x: 20, t: 'STEP 0', s: 'IDLE', bg: '#f1f5f9', bd: '#64748b' },
+          { x: 130, t: 'STEP 10', s: 'Sirine 3s', bg: '#fef3c7', bd: '#b45309' },
+          { x: 240, t: 'STEP 20', s: 'CV-102 Hilir', bg: '#dcfce7', bd: '#16a34a' },
+          { x: 350, t: 'STEP 30', s: 'CV-101 Hulu', bg: '#dcfce7', bd: '#16a34a' },
+          { x: 460, t: 'STEP 40', s: 'Feeder ON', bg: '#dbeafe', bd: '#0b5c8e' },
+          { x: 570, t: 'STEP 50', s: 'Purge Stop', bg: '#fee2e2', bd: '#dc2626' },
+        ].map((b, idx) => `
+          <rect x="${b.x}" y="42" width="90" height="52" rx="6" fill="${b.bg}" stroke="${b.bd}" stroke-width="1.6"/>
+          <text x="${b.x + 45}" y="62" text-anchor="middle" font-size="9.5" font-weight="700" fill="${b.bd}">${b.t}</text>
+          <text x="${b.x + 45}" y="79" text-anchor="middle" font-size="9" fill="#334155">${b.s}</text>
+          ${idx < 5 ? `<line x1="${b.x + 90}" y1="68" x2="${b.x + 110}" y2="68" stroke="#475569" stroke-width="2"/><polygon points="${b.x + 106},64 ${b.x + 112},68 ${b.x + 106},72" fill="#475569"/>` : ''}
+        `).join('')}
+        <path d="M 615 94 L 615 124 L 65 124 L 65 94" fill="none" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="5 3"/>
+        <text x="340" y="140" text-anchor="middle" font-size="9.5" font-weight="600" fill="#475569">Setelah Purge Timer selesai (belt kosong) → kembali ke STEP 0 (IDLE). E-Stop langsung paksa STEP 0!</text>
+      </svg>
+    `;
+  }
+
   // m8: Industrial Network Topology
   return `
     <svg viewBox="0 0 680 148" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">

@@ -716,6 +716,85 @@ IF {{TMR:0}}.Q THEN Fault_FailToStart := TRUE; END_IF;`,
     },
   },
 
+  {
+    id: 'm4b',
+    stage: 'Basic',
+    level: 'Dasar–Menengah',
+    duration: '14 mnt',
+    title: 'Permissive vs Interlock vs Trip (Pengaman & Syarat Start Plant)',
+    summary: 'Memahami perbedaan tegas antara syarat boleh start (Permissive), syarat tetap jalan (Process Interlock), dan pengaman darurat terkunci (Safety Trip).',
+    vocab: [
+      { term: 'Permissive (Start Permissive)', plain: 'Syarat boleh menyala di awal', desc: 'Kondisi yang HANYA dicek saat tombol Start ditekan. Begitu motor sudah jalan, jika Permissive berubah jadi FALSE, motor tetap jalan (tidak ikut mati).' },
+      { term: 'Process Interlock', plain: 'Syarat wajib selama mesin jalan', desc: 'Kondisi yang dipantau terus-menerus selama mesin beroperasi. Jika hilang sedetik saja saat jalan, mesin langsung berhenti otomatis.' },
+      { term: 'Trip / Latching Fault', plain: 'Gangguan terkunci butuh Reset', desc: 'Pengaman bahaya (Overload, E-Stop, Bearing Temp HH) yang mematikan mesin dan mengunci status fault hingga operator menekan tombol Reset setelah perbaikan.' },
+      { term: 'First-Out Alarm', plain: 'Pencatat penyebab pertama trip', desc: 'Logika PLC yang menangkap interlock mana yang jatuh PERTAMA KALI saat efek domino mematikan 5 mesin sekaligus.' },
+    ],
+    visualCaption: 'Perbandingan jalur logika Permissive (hanya di cabang Start) vs Process Interlock & Trip (seri di jalur utama koil).',
+    trySim: { view: 'ladder-sim', scenario: 'permissive', label: 'Coba Simulasi Permissive vs Interlock' },
+    bodyHtml: `
+      <p>Di lingkungan kerja <em>process plant</em> (seperti Crusher, Grinding Mill, hingga Flotation), tiga istilah yang paling sering muncul di rapat operasi dan <em>Cause &amp; Effect Matrix</em> adalah <strong>Permissive</strong>, <strong>Interlock</strong>, dan <strong>Trip</strong>. Pemula sering mencampuradukkannya, padahal salah menempatkan kontak bisa membuat mesin berhenti padahal tidak seharusnya — atau malah tetap jalan saat berbahaya!</p>
+      <div class="table-wrap" style="margin:12px 0;">
+        <table class="data-table">
+          <thead><tr><th>Kategori</th><th>Kapan Dicek?</th><th>Jika Hilang Saat Mesin Jalan</th><th>Contoh di Process Plant</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Permissive</strong></td><td>Hanya saat <strong>Start</strong></td><td>Mesin <strong>TETAP JALAN</strong> (tidak stop)</td><td>Level Sump &gt; 40% saat start pompa, Selector di Auto, Discharge valve tidak macet</td></tr>
+            <tr><td><strong>Process Interlock</strong></td><td>Terus-menerus (Start &amp; Run)</td><td>Mesin <strong>LANGSUNG STOP</strong> (bisa start lagi saat kondisi normal)</td><td>Conveyor hilir CV-102 harus Running, Tekanan Lube Oil OK, Seal Water Flow OK</td></tr>
+            <tr><td><strong>Safety / Equipment Trip</strong></td><td>Terus-menerus (Latched)</td><td>Mesin <strong>STOP &amp; TERKUNCI</strong> (wajib tekan Reset)</td><td>E-Stop, Pull-Cord Conveyor, Thermal Overload, Bearing Temperature HH, Chute Plugged</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Rahasia Posisi di Ladder Diagram</h3>
+      <ul>
+        <li><strong>Permissive</strong> diletakkan <strong>seri dengan tombol START</strong> (di cabang atas), sehingga setelah kontak <em>Seal-In</em> mengunci di cabang bawah, hilangnya Permissive tidak memutus arus ke koil motor!</li>
+        <li><strong>Process Interlock &amp; Trip</strong> diletakkan <strong>seri di jalur utama setelah cabang Seal-In</strong>, sehingga kapan pun sinyal itu putus, koil motor langsung kehilangan arus.</li>
+      </ul>
+    `,
+    refs: ['iec61131', 'namur'],
+    rungs: [
+      {
+        number: '000',
+        comment: 'Permissive hanya di cabang Start; Interlock & Trip di jalur utama',
+        power: true,
+        elements: [
+          {
+            type: 'BRANCH',
+            activeTop: false,
+            activeBottom: true,
+            activeOut: true,
+            top: [
+              { type: 'NO', addr: '{{IN:0}}', label: 'PB_Start', active: false },
+              { type: 'NO', addr: '{{MEM:1}}', label: 'Permissive', active: false },
+            ],
+            bottom: [{ type: 'NO', addr: '{{OUT:0}}', label: 'Motor_Seal', active: true }],
+          },
+          { type: 'NO', addr: '{{IN:1}}', label: 'Proc_ILK', active: true },
+          { type: 'NC', addr: '{{MEM:2}}', label: 'Trip_Latch', active: true },
+          { type: 'COIL', addr: '{{OUT:0}}', label: 'Pump_Run', active: true },
+        ],
+      },
+    ],
+    stCode: `// Permissive (mis. Level Sump > 40%) hanya dibutuhkan saat perintah START
+Start_Valid := {{IN:0}} AND Permissive_OK;
+
+// Interlock proses (mis. Seal Water OK) & Trip (Latched) harus sehat terus
+Trip_Latch := (Trip_Latch OR Overload_Fault OR NOT EStop_OK) AND NOT Reset_PB;
+
+{{OUT:0}} := (Start_Valid OR {{OUT:0}}) AND Process_ILK_OK AND NOT Trip_Latch;`,
+    fbdText: `[ PB_Start ] & [ Permissive_OK ] ──┐
+                                   ├─( OR )──► [ AND Process_ILK ] ──► [ AND !Trip_Latch ] ──► {{OUT:0}}
+[ {{OUT:0}} Seal_In ] ─────────────┘`,
+    quiz: {
+      question: 'Sebuah pompa slurry memiliki syarat: Level tangki minimal 40% agar boleh start, dan tekanan air pendingin seal (Seal Water) harus selalu ada selama pompa berputar. Bagaimana penempatan logikanya yang benar?',
+      options: [
+        'Keduanya dijadikan Permissive saja agar pompa tidak sering mati',
+        'Level ≥ 40% sebagai Start Permissive (cabang Start), sedangkan Seal Water OK sebagai Process Interlock (jalur utama) agar pompa langsung berhenti jika air seal habis',
+        'Keduanya dijadikan tombol manual operator',
+      ],
+      answer: 1,
+      explanation: 'Saat pompa sudah jalan, level tangki memang akan turun di bawah 40% (tujuan memompa!), sehingga Level ≥ 40% hanya Permissive Start. Sebaliknya, jika Seal Water mati saat pompa berputar, mechanical seal akan terbakar dalam hitungan detik sehingga wajib jadi Process Interlock!',
+    },
+  },
+
   /* ========================================================================
      TAHAP 3 · KONTROL PROSES MENENGAH (Siap Kerja di Process Plant)
      ======================================================================== */
@@ -865,6 +944,99 @@ END_CASE;`,
       ],
       answer: 1,
       explanation: 'Di lapangan, modifikasi proses sangat sering terjadi saat commissioning. Memberi ruang nomor (10, 20, 30) memudahkan penyisipan langkah baru (12, 15) tanpa merusak mapping indikator status di SCADA/HMI.',
+    },
+  },
+
+  {
+    id: 'm6b',
+    stage: 'Menengah',
+    level: 'Menengah',
+    duration: '15 mnt',
+    title: 'Auto Sequence Start–Stop Bertahap & Purge Timer di Plant',
+    summary: 'Merancang urutan start otomatis dari Hilir ke Hulu (Downstream → Upstream), urutan Normal Stop terbalik dengan waktu pengosongan (Purge), serta penanganan Step Timeout.',
+    vocab: [
+      { term: 'Start Sequence (Hilir → Hulu)', plain: 'Urutan nyala dari belakang ke depan', desc: 'Alat paling akhir (mis. Conveyor CV-102) dinyalakan lebih dulu, baru diikuti alat sebelumnya (CV-101) dan paling akhir Feeder bijih.' },
+      { term: 'Normal Stop & Purge Timer', plain: 'Matikan bertahap + waktu kosongkan belt', desc: 'Feeder dimatikan lebih dulu, lalu conveyor tetap jalan selama waktu Purge (mis. 15–60 dtk) agar seluruh bijih habis keluar sebelum belt berhenti.' },
+      { term: 'Step Timeout Alarm', plain: 'Alarm langkah macet terlalu lama', desc: 'Timer pengawas tiap langkah sequence: jika Step 20 tidak menerima feedback dalam 10 detik, sequence otomatis abort agar tidak menggantung selamanya.' },
+      { term: 'Hold / Resume Sequence', plain: 'Jeda dan lanjutkan urutan', desc: 'Mode berhenti sementara saat syarat proses belum siap tanpa harus membatalkan seluruh proses dari nol.' },
+    ],
+    visualCaption: 'Alur 6 langkah Auto Sequence Process Plant: Pre-Start Horn → Hilir → Hulu → Feeder → Normal Stop Purge → Idle.',
+    trySim: { view: 'ladder-sim', scenario: 'sequence', label: 'Coba Simulasi Auto Sequence 3-Tahap' },
+    bodyHtml: `
+      <p>Saat operator menekan satu tombol <strong>"AUTO START PLANT"</strong> di ruang kontrol (CCR), puluhan motor tidak boleh menyala bersamaan (bisa membuat trafo/MCC jatuh karena lonjakan arus start, sekaligus membuat bijih menumpuk di chute!). Di sinilah <strong>Auto Sequence</strong> bekerja.</p>
+      <h3>Aturan Emas Urutan Process Plant</h3>
+      <ol>
+        <li><strong>Pre-Start Warning (Step 10):</strong> Bunyikan sirine/klakson lapangan selama 5–10 detik agar pekerja menjauh dari area belt/mesin yang akan bergerak.</li>
+        <li><strong>Start Hilir → Hulu (Step 20 → 30 → 40):</strong> Nyalakan <code>CV-102 (Hilir)</code> → tunggu <em>Run Feedback</em> + jeda stabil 3 dtk → nyalakan <code>CV-101 (Hulu)</code> → tunggu stabil → baru buka <code>Feeder</code> umpan bijih.</li>
+        <li><strong>Normal Stop Hulu → Hilir (Step 50 → 60):</strong> Saat operator tekan <em>Normal Stop</em>, matikan <code>Feeder</code> dulu → tunggu <strong>Purge Timer</strong> hingga belt kosong → matikan <code>CV-101</code> → tunggu belt hilir kosong → matikan <code>CV-102</code>.</li>
+        <li><strong>Emergency Stop (Langsung Step 0):</strong> Berbeda dengan Normal Stop, jika E-Stop ditekan atau Chute Plugged, seluruh motor berhenti seketika tanpa menunggu Purge.</li>
+      </ol>
+      <div class="callout callout-warn">
+        <strong>Tips Senior Engineer:</strong> Selalu pasang <strong>Step Timeout</strong> di setiap langkah transisi. Jika valve gagal buka atau motor gagal memberikan feedback dalam 10 detik, batalkan sequence dan tampilkan pesan jelas di HMI: <em>"Sequence Aborted at Step 20: CV-102 No Feedback"</em>.
+      </div>
+    `,
+    refs: ['iec61131', 'isa88'],
+    rungs: [
+      {
+        number: '000',
+        comment: 'Contoh Step 20: Nyalakan Hilir CV-102 dan lanjut ke Step 30 setelah stabil',
+        power: true,
+        elements: [
+          { type: 'CMP', addr: '{{W:10}} == 20', label: 'Step_20', active: true },
+          { type: 'COIL', addr: '{{OUT:1}}', label: 'CV102_Run', active: true },
+        ],
+      },
+      {
+        number: '001',
+        comment: 'Step 30: Jalankan Hulu CV-101 hanya jika Hilir sehat',
+        power: true,
+        elements: [
+          { type: 'CMP', addr: '{{W:10}} >= 30', label: 'Step_30+', active: true },
+          { type: 'NO', addr: '{{IN:4}}', label: 'CV102_FB', active: true },
+          { type: 'COIL', addr: '{{OUT:0}}', label: 'CV101_Run', active: true },
+        ],
+      },
+    ],
+    stCode: `// Auto Sequence Start (Hilir -> Hulu) & Normal Stop (Hulu -> Hilir + Purge)
+IF NOT EStop_OK THEN Step := 0; END_IF;
+
+CASE Step OF
+  0:  // IDLE
+      Horn := FALSE; CV102 := FALSE; CV101 := FALSE; Feeder := FALSE;
+      IF Start_Seq_PB AND All_Permissives_OK THEN Step := 10; END_IF;
+
+  10: // PRE-START WARNING SIRINE (3 dtk)
+      Horn := TRUE;
+      IF T_Horn.Q THEN Horn := FALSE; Step := 20; END_IF;
+
+  20: // START HILIR (CV-102)
+      CV102 := TRUE;
+      IF CV102_FB AND T_Step20.Q THEN Step := 30; END_IF;
+
+  30: // START HULU (CV-101)
+      CV102 := TRUE; CV101 := TRUE;
+      IF CV101_FB AND T_Step30.Q THEN Step := 40; END_IF;
+
+  40: // RUNNING PENUH (+ FEEDER)
+      CV102 := TRUE; CV101 := TRUE; Feeder := TRUE;
+      IF Normal_Stop_PB THEN Step := 50; END_IF;
+
+  50: // NORMAL STOP — PURGE (Matikan Feeder & Hulu, biarkan Hilir bersih)
+      Feeder := FALSE; CV101 := FALSE; CV102 := TRUE;
+      IF T_Purge.Q THEN Step := 0; END_IF;
+END_CASE;`,
+    fbdText: `[0: IDLE] ─(Start)─► [10: Sirine] ─(3s)─► [20: CV-102] ─(FB+3s)─► [30: CV-101] ─► [40: Feeder]
+    ▲                                                                                   │
+    └───────────────────────(Purge 5s)──────── [50: Stop Feeder/CV-101] ◄──(Normal Stop)┘`,
+    quiz: {
+      question: 'Mengapa pada Normal Stop sistem conveyor pertambangan kita mematikan Feeder terlebih dahulu dan membiarkan conveyor berjalan selama Purge Timer sebelum berhenti?',
+      options: [
+        'Supaya konsumsi listrik motor lebih banyak',
+        'Agar seluruh bijih di atas belt sempat terkosongkan terlebih dahulu sehingga tidak terjadi penumpukan berat (over-torque / chute plug) saat conveyor dinyalakan kembali nanti',
+        'Karena motor conveyor tidak bisa dimatikan langsung oleh PLC',
+      ],
+      answer: 1,
+      explanation: 'Menyalakan kembali conveyor yang berhenti dalam kondisi penuh muatan bijih membutuhkan torsi start sangat besar (rawan trip overload/putus belt). Purge Timer memastikan jalur bersih sebelum berhenti normal.',
     },
   },
 

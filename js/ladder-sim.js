@@ -1,6 +1,9 @@
 /**
- * Interactive Ladder Logic Simulator + CPU Scan Controls + Force I/O + Timing Analyzer + Sandbox
- * Menjalankan simulasi scan-cycle real-time di browser dengan alamat multi-PLC.
+ * Interactive Ladder Logic Simulator Lengkap
+ * Mendukung 11 skenario: DOL, TON Sirine, Komparasi TON/TOF/TP, Counter CTU & CTD,
+ * Sensor PNP vs NPN, Kontrol VFD/Inverter, Permissive vs Interlock vs Trip,
+ * Auto Sequence 3-Tahap + Purge, Duty/Standby Pump, Conveyor Interlock, Forward–Reverse Valve.
+ * Lengkap dengan CPU RUN/STOP/+1 Scan, Force I/O, Momentary PB, Logic Analyzer, dan Sandbox.
  */
 
 import { getVendor } from './plc-vendors.js';
@@ -9,40 +12,66 @@ import { renderLadderSVG } from './ladder-renderer.js';
 const simState = {
   scenario: 'dol',
   cpuMode: 'RUN', // 'RUN' | 'STOP'
-  scanMs: 100,    // 100 (normal) | 600 (slow-mo belajar)
+  scanMs: 100,    // 100 | 600
   switchMode: 'toggle', // 'toggle' | 'momentary'
   scanCount: 0,
 
-  // Raw field input values
-  in0: false, // Start PB / Auto Cmd / Pulse / Fwd PB
-  in1: true,  // Stop PB (NC fail-safe = 1 saat normal)
-  in2: true,  // E-Stop (NC fail-safe = 1 saat normal)
-  in3: false, // Overload / Fault
-  in4: false, // CV-102 Feedback / Dump Sensor / Rev PB
-  in5: false, // Counter Reset PB
+  // Raw field inputs
+  in0: false,
+  in1: true,
+  in2: true,
+  in3: false,
+  in4: false,
+  in5: false,
 
   // Force map: null | true | false
-  forces: {
-    in0: null,
-    in1: null,
-    in2: null,
-    in3: null,
-    in4: null,
-    in5: null,
-  },
+  forces: { in0: null, in1: null, in2: null, in3: null, in4: null, in5: null },
 
-  // Internal / Outputs
+  // Shared / Scenario internals
   seal: false,
   tmrAcc: 0,
   tmrPreset: 5.0,
   hornOn: false,
+
+  // Timers comparison (TON / TOF / TP)
+  tonAcc: 0,
+  tonQ: false,
+  tofAcc: 0,
+  tofQ: false,
+  tpAcc: 0,
+  tpQ: false,
+  tpPrevIn: false,
+  timerCompPreset: 3.0,
+
+  // CTU / CTD
   cntVal: 0,
   cntPreset: 5,
-  prevCountIn: false,
+  prevUpIn: false,
+  prevDnIn: false,
+
+  // PNP / NPN wiring mode
+  plcComMode: '0V', // '0V' (cocok PNP) | '24V' (cocok NPN)
+
+  // VFD
+  vfdRefHz: 35,
+  vfdActHz: 0,
+  vfdRun: false,
+  vfdRev: false,
+  vfdFaultLatch: false,
+
+  // Permissive vs Interlock vs Trip
+  tripLatch: false,
+
+  // Sequence 3-stage
+  seqStep: 0, // 0=Idle, 10=Sirine, 20=CV102, 30=CV101, 40=Feeder, 50=Purge
+  seqTmr: 0,
+
+  // Outputs
   out0: false,
   out1: false,
+  out2: false,
 
-  // Waveform history (max 44 samples)
+  // Waveform history (max 48 samples)
   waveHistory: [],
 
   // Sandbox
@@ -59,9 +88,13 @@ let currentMount = null;
 let currentVendorId = 'mitsubishi';
 
 export function setLadderSimScenario(scenarioId) {
-  const allowed = ['dol', 'ton', 'duty', 'conveyor', 'counter', 'fwdrev'];
-  if (allowed.includes(scenarioId)) {
-    simState.scenario = scenarioId;
+  const alias = scenarioId === 'counter' ? 'ctuctd' : scenarioId;
+  const allowed = [
+    'dol', 'ton', 'timers', 'ctuctd', 'pnpnpn', 'vfd',
+    'permissive', 'sequence', 'duty', 'conveyor', 'fwdrev',
+  ];
+  if (allowed.includes(alias)) {
+    simState.scenario = alias;
     resetScenarioInternals();
   }
 }
@@ -73,13 +106,43 @@ function resetScenarioInternals() {
   simState.in3 = false;
   simState.in4 = false;
   simState.in5 = false;
+
+  if (simState.scenario === 'timers' || simState.scenario === 'ctuctd' || simState.scenario === 'pnpnpn') {
+    simState.in1 = false;
+  }
+  if (simState.scenario === 'permissive') {
+    simState.in1 = true; // Permissive Level >= 40%
+    simState.in2 = true; // Process Interlock Seal Water OK
+  }
+
   simState.seal = false;
   simState.tmrAcc = 0;
   simState.hornOn = false;
+
+  simState.tonAcc = 0;
+  simState.tonQ = false;
+  simState.tofAcc = 0;
+  simState.tofQ = false;
+  simState.tpAcc = 0;
+  simState.tpQ = false;
+  simState.tpPrevIn = false;
+
   simState.cntVal = 0;
-  simState.prevCountIn = false;
+  simState.prevUpIn = false;
+  simState.prevDnIn = false;
+
+  simState.vfdActHz = 0;
+  simState.vfdRun = false;
+  simState.vfdRev = false;
+  simState.vfdFaultLatch = false;
+
+  simState.tripLatch = false;
+  simState.seqStep = 0;
+  simState.seqTmr = 0;
+
   simState.out0 = false;
   simState.out1 = false;
+  simState.out2 = false;
   simState.waveHistory = [];
 }
 
@@ -102,19 +165,45 @@ function isForced(key) {
 }
 
 function recordWaveform() {
-  const i0 = readInput('in0') ? 1 : 0;
-  const iAux = simState.scenario === 'counter'
-    ? (readInput('in4') ? 1 : 0)
-    : simState.scenario === 'fwdrev'
-      ? (readInput('in4') ? 1 : 0)
-      : (readInput('in1') && readInput('in2') && !readInput('in3') ? 1 : 0);
-  const o0 = simState.out0 ? 1 : 0;
-  const o1 = (simState.scenario === 'ton' ? simState.hornOn : simState.out1) ? 1 : 0;
+  const s = simState.scenario;
+  let c0 = readInput('in0') ? 1 : 0;
+  let c1 = (readInput('in1') && readInput('in2') && !readInput('in3')) ? 1 : 0;
+  let c2 = simState.out0 ? 1 : 0;
+  let c3 = simState.out1 ? 1 : 0;
 
-  simState.waveHistory.push({ i0, iAux, o0, o1 });
-  if (simState.waveHistory.length > 48) {
-    simState.waveHistory.shift();
+  if (s === 'timers') {
+    c0 = readInput('in0') ? 1 : 0;
+    c1 = simState.tonQ ? 1 : 0;
+    c2 = simState.tofQ ? 1 : 0;
+    c3 = simState.tpQ ? 1 : 0;
+  } else if (s === 'ton') {
+    c3 = simState.hornOn ? 1 : 0;
+  } else if (s === 'ctuctd') {
+    c0 = readInput('in0') ? 1 : 0;
+    c1 = readInput('in4') ? 1 : 0;
+    c2 = simState.out0 ? 1 : 0;
+    c3 = simState.out1 ? 1 : 0;
+  } else if (s === 'pnpnpn') {
+    c0 = readInput('in0') ? 1 : 0;
+    c1 = readInput('in4') ? 1 : 0;
+    c2 = simState.out0 ? 1 : 0;
+    c3 = simState.out1 ? 1 : 0;
+  } else if (s === 'vfd') {
+    c0 = simState.vfdRun ? 1 : 0;
+    c1 = simState.vfdRev ? 1 : 0;
+    c2 = simState.vfdActHz > 0.5 ? 1 : 0;
+    c3 = simState.vfdFaultLatch ? 1 : 0;
+  } else if (s === 'sequence') {
+    c0 = simState.hornOn ? 1 : 0;
+    c1 = simState.out1 ? 1 : 0; // CV102
+    c2 = simState.out0 ? 1 : 0; // CV101
+    c3 = simState.out2 ? 1 : 0; // Feeder
+  } else if (s === 'fwdrev') {
+    c1 = readInput('in4') ? 1 : 0;
   }
+
+  simState.waveHistory.push({ c0, c1, c2, c3 });
+  if (simState.waveHistory.length > 48) simState.waveHistory.shift();
 }
 
 function stepLogic(dt) {
@@ -126,45 +215,131 @@ function stepLogic(dt) {
   const x5 = readInput('in5');
 
   simState.scanCount += 1;
+  const s = simState.scenario;
 
-  if (simState.scenario === 'dol') {
-    const startOrSeal = x0 || simState.out0;
-    simState.out0 = startOrSeal && x1 && x2 && !x3;
+  if (s === 'dol') {
+    simState.out0 = (x0 || simState.out0) && x1 && x2 && !x3;
     simState.out1 = false;
-  } else if (simState.scenario === 'ton') {
-    if (x0 && x1 && x2) {
-      simState.seal = true;
-    }
-    if (!x1 || !x2) {
-      simState.seal = false;
-    }
-    if (simState.seal) {
-      simState.tmrAcc = Math.min(simState.tmrPreset, simState.tmrAcc + dt);
-    } else {
-      simState.tmrAcc = 0;
-    }
+  } else if (s === 'ton') {
+    if (x0 && x1 && x2) simState.seal = true;
+    if (!x1 || !x2) simState.seal = false;
+    simState.tmrAcc = simState.seal ? Math.min(simState.tmrPreset, simState.tmrAcc + dt) : 0;
     const done = simState.tmrAcc >= simState.tmrPreset;
     simState.hornOn = simState.seal && !done;
     simState.out0 = done;
-  } else if (simState.scenario === 'duty') {
-    const runReq = x0 && x2;
-    simState.out0 = runReq && !x3; // Duty PP-201
-    simState.out1 = runReq && x3;  // Standby PP-202 takeover
-  } else if (simState.scenario === 'conveyor') {
-    const runOk = x0 && x1 && x2;
-    simState.out1 = runOk; // Hilir CV-102
-    simState.out0 = runOk && x4; // Hulu CV-101 menunggu feedback hilir
-  } else if (simState.scenario === 'counter') {
-    // CTU Rising-edge detection on x4, reset on x5
-    if (x5) {
-      simState.cntVal = 0;
-    } else if (x4 && !simState.prevCountIn) {
-      simState.cntVal = Math.min(99, simState.cntVal + 1);
+  } else if (s === 'timers') {
+    const pt = simState.timerCompPreset;
+    // TON: On-Delay
+    if (x0) {
+      simState.tonAcc = Math.min(pt, simState.tonAcc + dt);
+      simState.tonQ = simState.tonAcc >= pt;
+    } else {
+      simState.tonAcc = 0;
+      simState.tonQ = false;
     }
-    simState.prevCountIn = x4;
-    simState.out0 = simState.cntVal >= simState.cntPreset && x2;
-  } else if (simState.scenario === 'fwdrev') {
-    // Motorized Valve Forward (Buka) vs Reverse (Tutup) with cross NC interlock
+    // TOF: Off-Delay
+    if (x0) {
+      simState.tofQ = true;
+      simState.tofAcc = 0;
+    } else if (simState.tofQ) {
+      simState.tofAcc = Math.min(pt, simState.tofAcc + dt);
+      if (simState.tofAcc >= pt) simState.tofQ = false;
+    }
+    // TP: Pulse Timer (non-retriggerable fixed pulse on rising edge)
+    if (x0 && !simState.tpPrevIn && !simState.tpQ) {
+      simState.tpQ = true;
+      simState.tpAcc = 0;
+    }
+    if (simState.tpQ) {
+      simState.tpAcc = Math.min(pt, simState.tpAcc + dt);
+      if (simState.tpAcc >= pt) {
+        simState.tpQ = false;
+        simState.tpAcc = 0;
+      }
+    }
+    simState.tpPrevIn = x0;
+    simState.out0 = simState.tonQ;
+    simState.out1 = simState.tofQ;
+    simState.out2 = simState.tpQ;
+  } else if (s === 'ctuctd') {
+    if (x5) {
+      simState.cntVal = 0; // Reset
+    } else if (x3) {
+      simState.cntVal = simState.cntPreset; // Load Preset (LD)
+    } else {
+      if (x0 && !simState.prevUpIn) simState.cntVal = Math.min(99, simState.cntVal + 1);
+      if (x4 && !simState.prevDnIn) simState.cntVal = Math.max(0, simState.cntVal - 1);
+    }
+    simState.prevUpIn = x0;
+    simState.prevDnIn = x4;
+    simState.out0 = simState.cntVal >= simState.cntPreset; // QU (Penuh / Target tercapai)
+    simState.out1 = simState.cntVal <= 0;                  // QD (Kosong / 0)
+  } else if (s === 'pnpnpn') {
+    // Sensor PNP (x0) hanya terbaca PLC jika COM = 0V; Sensor NPN (x4) hanya terbaca jika COM = 24V
+    const pnpBit = x0 && simState.plcComMode === '0V';
+    const npnBit = x4 && simState.plcComMode === '24V';
+    simState.out0 = pnpBit;
+    simState.out1 = npnBit;
+  } else if (s === 'vfd') {
+    if (x3) simState.vfdFaultLatch = true;
+    if (x5 && !x3) simState.vfdFaultLatch = false;
+    const healthy = x1 && x2 && !simState.vfdFaultLatch;
+    simState.vfdRun = (x0 || simState.vfdRun) && healthy;
+    simState.vfdRev = x4 && simState.vfdRun;
+    const targetHz = simState.vfdRun ? simState.vfdRefHz : 0;
+    const rampRate = 18; // Hz per second
+    if (simState.vfdActHz < targetHz) {
+      simState.vfdActHz = Math.min(targetHz, simState.vfdActHz + rampRate * dt);
+    } else if (simState.vfdActHz > targetHz) {
+      simState.vfdActHz = Math.max(targetHz, simState.vfdActHz - rampRate * dt);
+    }
+    simState.out0 = simState.vfdRun;
+    simState.out1 = simState.vfdRev;
+  } else if (s === 'permissive') {
+    // x0=Start PB, x1=Permissive (Level >=40%), x2=Process Interlock (Seal Water), x3=Overload Trip, x5=Reset Trip
+    if (x3) simState.tripLatch = true;
+    if (x5 && !x3) simState.tripLatch = false;
+    const startValid = x0 && x1;
+    simState.out0 = (startValid || simState.out0) && x2 && !simState.tripLatch;
+    simState.out1 = simState.tripLatch;
+  } else if (s === 'sequence') {
+    // x0=Start Seq, x1=Normal Stop (NC: 0=tekan stop), x2=E-Stop (NC: 0=darurat)
+    if (!x2) {
+      simState.seqStep = 0;
+      simState.seqTmr = 0;
+    } else if (simState.seqStep === 0) {
+      if (x0 && x1) { simState.seqStep = 10; simState.seqTmr = 0; }
+    } else if (simState.seqStep === 10) {
+      simState.seqTmr += dt;
+      if (!x1) { simState.seqStep = 0; simState.seqTmr = 0; }
+      else if (simState.seqTmr >= 2.5) { simState.seqStep = 20; simState.seqTmr = 0; }
+    } else if (simState.seqStep === 20) {
+      simState.seqTmr += dt;
+      if (!x1) { simState.seqStep = 50; simState.seqTmr = 0; }
+      else if (simState.seqTmr >= 2.5) { simState.seqStep = 30; simState.seqTmr = 0; }
+    } else if (simState.seqStep === 30) {
+      simState.seqTmr += dt;
+      if (!x1) { simState.seqStep = 50; simState.seqTmr = 0; }
+      else if (simState.seqTmr >= 2.5) { simState.seqStep = 40; simState.seqTmr = 0; }
+    } else if (simState.seqStep === 40) {
+      if (!x1) { simState.seqStep = 50; simState.seqTmr = 0; }
+    } else if (simState.seqStep === 50) {
+      simState.seqTmr += dt;
+      if (simState.seqTmr >= 4.0) { simState.seqStep = 0; simState.seqTmr = 0; }
+    }
+    simState.hornOn = simState.seqStep === 10;
+    simState.out1 = [20, 30, 40, 50].includes(simState.seqStep); // CV-102 Hilir
+    simState.out0 = [30, 40].includes(simState.seqStep);          // CV-101 Hulu
+    simState.out2 = simState.seqStep === 40;                      // Feeder
+  } else if (s === 'duty') {
+    const runReq = x0 && x2;
+    simState.out0 = runReq && !x3;
+    simState.out1 = runReq && x3;
+  } else if (s === 'conveyor') {
+    const runOk = x0 && x1 && x2;
+    simState.out1 = runOk;
+    simState.out0 = runOk && x4;
+  } else if (s === 'fwdrev') {
     const safe = x1 && x2 && !x3;
     const nextFwd = (x0 || simState.out0) && safe && !simState.out1;
     const nextRev = (x4 || simState.out1) && safe && !nextFwd;
@@ -181,6 +356,7 @@ function buildScenarioRungs(v) {
   const aMem = v.addr.mem;
   const aTmr = v.addr.timer;
   const aCnt = v.addr.counter;
+  const run = simState.cpuMode === 'RUN';
 
   const x0 = readInput('in0');
   const x1 = readInput('in1');
@@ -188,222 +364,379 @@ function buildScenarioRungs(v) {
   const x3 = readInput('in3');
   const x4 = readInput('in4');
   const x5 = readInput('in5');
+  const s = simState.scenario;
 
-  if (simState.scenario === 'dol') {
-    const topOn = x0;
-    const botOn = simState.out0;
-    const branchOut = topOn || botOn;
-    const afterStop = branchOut && x1;
-    const afterEstop = afterStop && x2;
-    const coilOn = afterEstop && !x3;
-    return [
-      {
-        number: '000',
-        comment: 'DOL Motor Starter — Seal-In (Stop & E-Stop fail-safe NC)',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: coilOn,
-        elements: [
-          {
-            type: 'BRANCH',
-            activeTop: topOn,
-            activeBottom: botOn,
-            activeOut: branchOut,
-            top: [{ type: 'NO', addr: aIn(0), label: 'PB_Start', active: topOn, forced: isForced('in0') }],
-            bottom: [{ type: 'NO', addr: aOut(0), label: 'Seal_In', active: botOn }],
-          },
-          { type: 'NO', addr: aIn(1), label: 'PB_Stop(NC)', active: afterStop, forced: isForced('in1') },
-          { type: 'NO', addr: aIn(2), label: 'EStop(NC)', active: afterEstop, forced: isForced('in2') },
-          { type: 'NC', addr: aIn(3), label: 'Overload', active: coilOn, forced: isForced('in3') },
-          { type: 'COIL', addr: aOut(0), label: 'Motor_Run', active: simState.out0, wireActive: coilOn },
-        ],
-      },
-    ];
+  if (s === 'dol') {
+    const branchOut = x0 || simState.out0;
+    const a1 = branchOut && x1;
+    const a2 = a1 && x2;
+    const coilOn = a2 && !x3;
+    return [{
+      number: '000',
+      comment: 'DOL Motor Starter — Seal-In (Stop & E-Stop fail-safe NC)',
+      leftRailOn: run,
+      power: coilOn,
+      elements: [
+        {
+          type: 'BRANCH', activeTop: x0, activeBottom: simState.out0, activeOut: branchOut,
+          top: [{ type: 'NO', addr: aIn(0), label: 'PB_Start', active: x0, forced: isForced('in0') }],
+          bottom: [{ type: 'NO', addr: aOut(0), label: 'Seal_In', active: simState.out0 }],
+        },
+        { type: 'NO', addr: aIn(1), label: 'PB_Stop(NC)', active: a1, forced: isForced('in1') },
+        { type: 'NO', addr: aIn(2), label: 'EStop(NC)', active: a2, forced: isForced('in2') },
+        { type: 'NC', addr: aIn(3), label: 'Overload', active: coilOn, forced: isForced('in3') },
+        { type: 'COIL', addr: aOut(0), label: 'Motor_Run', active: simState.out0, wireActive: coilOn },
+      ],
+    }];
   }
 
-  if (simState.scenario === 'ton') {
+  if (s === 'ton') {
     const done = simState.tmrAcc >= simState.tmrPreset;
     return [
       {
         number: '000',
-        comment: 'Start Request dikunci (Seal-In) untuk menyalakan sirine & Timer 5 detik',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.seal,
+        comment: 'Start Request dikunci (Seal-In) untuk menyalakan sirine & Timer 5 dtk',
+        leftRailOn: run, power: simState.seal,
         elements: [
           {
-            type: 'BRANCH',
-            activeTop: x0,
-            activeBottom: simState.seal,
-            activeOut: x0 || simState.seal,
+            type: 'BRANCH', activeTop: x0, activeBottom: simState.seal, activeOut: x0 || simState.seal,
             top: [{ type: 'NO', addr: aIn(0), label: 'PB_Start', active: x0, forced: isForced('in0') }],
             bottom: [{ type: 'NO', addr: aMem(0), label: 'Run_Req', active: simState.seal }],
           },
-          { type: 'NO', addr: aIn(1), label: 'PB_Stop(NC)', active: (x0 || simState.seal) && x1, forced: isForced('in1') },
-          { type: 'NO', addr: aIn(2), label: 'EStop(NC)', active: simState.seal, forced: isForced('in2') },
+          { type: 'NO', addr: aIn(1), label: 'PB_Stop', active: (x0 || simState.seal) && x1, forced: isForced('in1') },
+          { type: 'NO', addr: aIn(2), label: 'EStop', active: simState.seal, forced: isForced('in2') },
           { type: 'COIL', addr: aMem(0), label: 'Run_Req', active: simState.seal, wireActive: simState.seal },
         ],
       },
       {
         number: '001',
         comment: `Timer On-Delay (${simState.tmrAcc.toFixed(1)}s / ${simState.tmrPreset.toFixed(1)}s)`,
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.seal,
+        leftRailOn: run, power: done,
         elements: [
           { type: 'NO', addr: aMem(0), label: 'Run_Req', active: simState.seal },
-          { type: 'TON', addr: aTmr(0), sub: `${simState.tmrAcc.toFixed(1)}s / ${v.timerPresetText(simState.tmrPreset)}`, active: simState.seal, wireActive: simState.seal },
+          { type: 'TON', addr: aTmr(0), sub: `${simState.tmrAcc.toFixed(1)}s / 5.0s`, active: done },
+          { type: 'COIL', addr: aOut(0), label: 'Motor_Run', active: simState.out0, wireActive: done },
         ],
       },
       {
         number: '002',
-        comment: 'Setelah 5 detik sirine selesai, konveyor CV-101 baru berjalan',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.out0,
+        comment: 'Sirine Peringatan menyala selama jeda 5 detik sebelum motor jalan',
+        leftRailOn: run, power: simState.hornOn,
         elements: [
-          { type: 'NO', addr: aTmr(0), label: 'Delay_Done', active: done },
-          { type: 'COIL', addr: aOut(0), label: 'CV101_Run', active: simState.out0, wireActive: done },
+          { type: 'NO', addr: aMem(0), label: 'Run_Req', active: simState.seal },
+          { type: 'NC', addr: aOut(0), label: 'Motor_Run', active: simState.hornOn },
+          { type: 'COIL', addr: aOut(1), label: 'Sirine', active: simState.hornOn, wireActive: simState.hornOn },
         ],
       },
     ];
   }
 
-  if (simState.scenario === 'duty') {
-    const runReq = x0 && x2;
+  if (s === 'timers') {
+    const pt = simState.timerCompPreset.toFixed(1);
     return [
       {
         number: '000',
-        comment: 'Pompa Utama (Duty) PP-201 berjalan selama tidak Overload',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.out0,
+        comment: 'TON (On-Delay): Tunda NYALA 3 dtk selama input ditahan ON',
+        leftRailOn: run, power: simState.tonQ,
         elements: [
-          { type: 'NO', addr: aIn(0), label: 'Auto_Req', active: x0, forced: isForced('in0') },
-          { type: 'NO', addr: aIn(2), label: 'EStop_OK', active: runReq, forced: isForced('in2') },
-          { type: 'NC', addr: aIn(3), label: 'PP201_OL', active: runReq && !x3, forced: isForced('in3') },
-          { type: 'COIL', addr: aOut(0), label: 'PP201_Duty', active: simState.out0, wireActive: runReq && !x3 },
+          { type: 'NO', addr: aIn(0), label: 'Trigger_IN', active: x0, forced: isForced('in0') },
+          { type: 'TON', addr: aTmr(0), sub: `${simState.tonAcc.toFixed(1)}s / ${pt}s`, active: simState.tonQ },
+          { type: 'COIL', addr: aOut(0), label: 'Out_TON', active: simState.tonQ, wireActive: simState.tonQ },
         ],
       },
       {
         number: '001',
-        comment: 'Pompa Cadangan (Standby) PP-202 otomatis ambil alih saat PP-201 Trip!',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.out1,
+        comment: 'TOF (Off-Delay): Langsung NYALA, tunda MATI 3 dtk setelah input dilepas',
+        leftRailOn: run, power: simState.tofQ,
         elements: [
-          { type: 'NO', addr: aIn(0), label: 'Auto_Req', active: x0, forced: isForced('in0') },
-          { type: 'NO', addr: aIn(2), label: 'EStop_OK', active: runReq, forced: isForced('in2') },
-          { type: 'NO', addr: aIn(3), label: 'PP201_OL', active: runReq && x3, forced: isForced('in3') },
-          { type: 'COIL', addr: aOut(1), label: 'PP202_Stby', active: simState.out1, wireActive: runReq && x3 },
+          { type: 'NO', addr: aIn(0), label: 'Trigger_IN', active: x0, forced: isForced('in0') },
+          { type: 'TOF', addr: aTmr(1), sub: `${simState.tofAcc.toFixed(1)}s / ${pt}s`, active: simState.tofQ },
+          { type: 'COIL', addr: aOut(1), label: 'Out_TOF', active: simState.tofQ, wireActive: simState.tofQ },
+        ],
+      },
+      {
+        number: '002',
+        comment: 'TP (Pulse Timer): Nyala TEPAT 3 dtk pada sisi naik, walau input cepat dilepas',
+        leftRailOn: run, power: simState.tpQ,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Trigger_IN', active: x0, forced: isForced('in0') },
+          { type: 'TP', addr: aTmr(2), sub: `${simState.tpAcc.toFixed(1)}s / ${pt}s`, active: simState.tpQ },
+          { type: 'COIL', addr: aOut(2), label: 'Out_TP', active: simState.tpQ, wireActive: simState.tpQ },
         ],
       },
     ];
   }
 
-  if (simState.scenario === 'conveyor') {
+  if (s === 'ctuctd') {
+    return [
+      {
+        number: '000',
+        comment: `CTU (Count Up): Tiap pulsa masuk menaikkan isi (${simState.cntVal}/${simState.cntPreset})`,
+        leftRailOn: run, power: simState.out0,
+        elements: [
+          { type: 'POS', addr: aIn(0), label: 'Sensor_In', active: x0, forced: isForced('in0') },
+          { type: 'CTU', addr: aCnt(0), sub: `CV=${simState.cntVal} PV=${simState.cntPreset}`, active: simState.out0 },
+          { type: 'COIL', addr: aOut(0), label: 'Hopper_Full', active: simState.out0, wireActive: simState.out0 },
+        ],
+      },
+      {
+        number: '001',
+        comment: `CTD (Count Down): Tiap pulsa keluar menurunkan isi hingga 0 (Kosong)`,
+        leftRailOn: run, power: simState.out1,
+        elements: [
+          { type: 'POS', addr: aIn(4), label: 'Sensor_Out', active: x4, forced: isForced('in4') },
+          { type: 'CTD', addr: aCnt(0), sub: `CV=${simState.cntVal} LD=${x3 ? '1' : '0'}`, active: simState.out1 },
+          { type: 'COIL', addr: aOut(1), label: 'Hopper_Empty', active: simState.out1, wireActive: simState.out1 },
+        ],
+      },
+      {
+        number: '002',
+        comment: 'Reset Counter ke 0 (R) atau Load ke nilai Preset (LD)',
+        leftRailOn: run, power: x5,
+        elements: [
+          { type: 'NO', addr: aIn(5), label: 'PB_Reset', active: x5, forced: isForced('in5') },
+          { type: 'RST', addr: aCnt(0), label: 'Rst_Count', active: x5, wireActive: x5 },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'pnpnpn') {
+    const pnpRead = x0 && simState.plcComMode === '0V';
+    const npnRead = x4 && simState.plcComMode === '24V';
+    return [
+      {
+        number: '000',
+        comment: `Sensor PNP (Out +24V) → butuh PLC COM ke 0V (saat ini COM = ${simState.plcComMode})`,
+        leftRailOn: run, power: pnpRead,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Prox_PNP', active: pnpRead, forced: isForced('in0') },
+          { type: 'COIL', addr: aOut(0), label: 'Lamp_PNP', active: simState.out0, wireActive: pnpRead },
+        ],
+      },
+      {
+        number: '001',
+        comment: `Sensor NPN (Out 0V) → butuh PLC COM ke +24V (saat ini COM = ${simState.plcComMode})`,
+        leftRailOn: run, power: npnRead,
+        elements: [
+          { type: 'NO', addr: aIn(4), label: 'Prox_NPN', active: npnRead, forced: isForced('in4') },
+          { type: 'COIL', addr: aOut(1), label: 'Lamp_NPN', active: simState.out1, wireActive: npnRead },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'vfd') {
+    const healthy = x1 && x2 && !simState.vfdFaultLatch;
+    return [
+      {
+        number: '000',
+        comment: 'VFD Fault Latch & Reset — Fault mengunci hingga tombol Reset ditekan',
+        leftRailOn: run, power: simState.vfdFaultLatch,
+        elements: [
+          {
+            type: 'BRANCH', activeTop: x3, activeBottom: simState.vfdFaultLatch, activeOut: x3 || simState.vfdFaultLatch,
+            top: [{ type: 'NO', addr: aIn(3), label: 'VFD_Fault', active: x3, forced: isForced('in3') }],
+            bottom: [{ type: 'NO', addr: aMem(2), label: 'Fault_Lat', active: simState.vfdFaultLatch }],
+          },
+          { type: 'NC', addr: aIn(5), label: 'PB_Reset', active: !x5, forced: isForced('in5') },
+          { type: 'COIL', addr: aMem(2), label: 'Fault_Lat', active: simState.vfdFaultLatch, wireActive: simState.vfdFaultLatch },
+        ],
+      },
+      {
+        number: '001',
+        comment: `Perintah Run VFD + Speed Ref ${simState.vfdRefHz} Hz (Aktual: ${simState.vfdActHz.toFixed(1)} Hz)`,
+        leftRailOn: run, power: simState.vfdRun,
+        elements: [
+          {
+            type: 'BRANCH', activeTop: x0, activeBottom: simState.vfdRun, activeOut: x0 || simState.vfdRun,
+            top: [{ type: 'NO', addr: aIn(0), label: 'VFD_Start', active: x0, forced: isForced('in0') }],
+            bottom: [{ type: 'NO', addr: aOut(0), label: 'VFD_Run', active: simState.vfdRun }],
+          },
+          { type: 'NO', addr: aIn(1), label: 'VFD_Stop', active: (x0 || simState.vfdRun) && x1, forced: isForced('in1') },
+          { type: 'NC', addr: aMem(2), label: 'Fault_Lat', active: healthy },
+          { type: 'VFD', addr: v.addr.analogOut(0), sub: `${simState.vfdActHz.toFixed(1)} / ${simState.vfdRefHz} Hz`, active: simState.vfdRun },
+          { type: 'COIL', addr: aOut(0), label: 'VFD_Run', active: simState.vfdRun, wireActive: simState.vfdRun },
+        ],
+      },
+      {
+        number: '002',
+        comment: 'Pemilihan Arah Putaran Reverse (aktif jika VFD Running + Selector Reverse ON)',
+        leftRailOn: run, power: simState.vfdRev,
+        elements: [
+          { type: 'NO', addr: aOut(0), label: 'VFD_Run', active: simState.vfdRun },
+          { type: 'NO', addr: aIn(4), label: 'Sel_Rev', active: simState.vfdRev, forced: isForced('in4') },
+          { type: 'COIL', addr: aOut(1), label: 'VFD_Rev', active: simState.vfdRev, wireActive: simState.vfdRev },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'permissive') {
+    const startValid = x0 && x1;
+    const branchOut = startValid || simState.out0;
+    const afterIlk = branchOut && x2;
+    const coilOn = afterIlk && !simState.tripLatch;
+    return [
+      {
+        number: '000',
+        comment: 'Trip Latch: Overload mengunci fault hingga PB Reset ditekan',
+        leftRailOn: run, power: simState.tripLatch,
+        elements: [
+          {
+            type: 'BRANCH', activeTop: x3, activeBottom: simState.tripLatch, activeOut: x3 || simState.tripLatch,
+            top: [{ type: 'NO', addr: aIn(3), label: 'Overload', active: x3, forced: isForced('in3') }],
+            bottom: [{ type: 'NO', addr: aMem(2), label: 'Trip_Lat', active: simState.tripLatch }],
+          },
+          { type: 'NC', addr: aIn(5), label: 'PB_Reset', active: !x5, forced: isForced('in5') },
+          { type: 'COIL', addr: aMem(2), label: 'Trip_Lat', active: simState.tripLatch, wireActive: simState.tripLatch },
+        ],
+      },
+      {
+        number: '001',
+        comment: 'Permissive (cabang Start) vs Process Interlock & Trip (jalur utama)',
+        leftRailOn: run, power: coilOn,
+        elements: [
+          {
+            type: 'BRANCH', activeTop: startValid, activeBottom: simState.out0, activeOut: branchOut,
+            top: [
+              { type: 'NO', addr: aIn(0), label: 'PB_Start', active: x0, forced: isForced('in0') },
+              { type: 'NO', addr: aIn(1), label: 'Perm_Lvl40', active: startValid, forced: isForced('in1') },
+            ],
+            bottom: [{ type: 'NO', addr: aOut(0), label: 'Pump_Seal', active: simState.out0 }],
+          },
+          { type: 'NO', addr: aIn(2), label: 'ILK_SealWtr', active: afterIlk, forced: isForced('in2') },
+          { type: 'NC', addr: aMem(2), label: 'Trip_Lat', active: coilOn },
+          { type: 'COIL', addr: aOut(0), label: 'Pump_Run', active: simState.out0, wireActive: coilOn },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'sequence') {
+    const st = simState.seqStep;
+    return [
+      {
+        number: '000',
+        comment: `Step 10: Sirine Pre-Start (${st === 10 ? simState.seqTmr.toFixed(1) + 's / 2.5s' : 'Siap'})`,
+        leftRailOn: run, power: simState.hornOn,
+        elements: [
+          { type: 'CMP', addr: `${v.addr.word(10)} == 10`, sub: `Now: ${st}`, active: simState.hornOn },
+          { type: 'COIL', addr: aMem(1), label: 'Horn_Warn', active: simState.hornOn, wireActive: simState.hornOn },
+        ],
+      },
+      {
+        number: '001',
+        comment: 'Step 20–50: Jalankan CV-102 Hilir lebih dulu & matikan paling akhir (Purge)',
+        leftRailOn: run, power: simState.out1,
+        elements: [
+          { type: 'CMP', addr: `${v.addr.word(10)} >= 20`, sub: `Now: ${st}`, active: simState.out1 },
+          { type: 'NO', addr: aIn(2), label: 'EStop(NC)', active: x2 && simState.out1, forced: isForced('in2') },
+          { type: 'COIL', addr: aOut(1), label: 'CV102_Hilir', active: simState.out1, wireActive: simState.out1 },
+        ],
+      },
+      {
+        number: '002',
+        comment: 'Step 30–40: Jalankan CV-101 Hulu setelah Hilir stabil',
+        leftRailOn: run, power: simState.out0,
+        elements: [
+          { type: 'CMP', addr: `${v.addr.word(10)} == 30/40`, sub: `Now: ${st}`, active: simState.out0 },
+          { type: 'NO', addr: aOut(1), label: 'CV102_OK', active: simState.out0 },
+          { type: 'COIL', addr: aOut(0), label: 'CV101_Hulu', active: simState.out0, wireActive: simState.out0 },
+        ],
+      },
+      {
+        number: '003',
+        comment: 'Step 40: Buka Feeder bijih (saat Normal Stop langsung mati dulu untuk Purge!)',
+        leftRailOn: run, power: simState.out2,
+        elements: [
+          { type: 'CMP', addr: `${v.addr.word(10)} == 40`, sub: `Now: ${st}`, active: simState.out2 },
+          { type: 'COIL', addr: aOut(2), label: 'Feeder_Run', active: simState.out2, wireActive: simState.out2 },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'duty') {
+    const req = x0 && x2;
+    return [
+      {
+        number: '000', comment: 'Pompa Utama (Duty PP-201) aktif saat diminta dan tidak trip',
+        leftRailOn: run, power: simState.out0,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Auto_Req', active: x0, forced: isForced('in0') },
+          { type: 'NO', addr: aIn(2), label: 'EStop', active: req, forced: isForced('in2') },
+          { type: 'NC', addr: aIn(3), label: 'PP201_Trip', active: simState.out0, forced: isForced('in3') },
+          { type: 'COIL', addr: aOut(0), label: 'PP201_Duty', active: simState.out0, wireActive: simState.out0 },
+        ],
+      },
+      {
+        number: '001', comment: 'Auto-Changeover: Standby PP-202 mengambil alih otomatis saat PP-201 Trip',
+        leftRailOn: run, power: simState.out1,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Auto_Req', active: x0, forced: isForced('in0') },
+          { type: 'NO', addr: aIn(2), label: 'EStop', active: req, forced: isForced('in2') },
+          { type: 'NO', addr: aIn(3), label: 'PP201_Trip', active: simState.out1, forced: isForced('in3') },
+          { type: 'COIL', addr: aOut(1), label: 'PP202_Stby', active: simState.out1, wireActive: simState.out1 },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'conveyor') {
     const runOk = x0 && x1 && x2;
     return [
       {
-        number: '000',
-        comment: 'CV-102 (Hilir) wajib dinyalakan lebih dahulu',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.out1,
+        number: '000', comment: 'Tahap 1 — Jalankan Conveyor Hilir (CV-102) terlebih dahulu',
+        leftRailOn: run, power: simState.out1,
         elements: [
           { type: 'NO', addr: aIn(0), label: 'Seq_Start', active: x0, forced: isForced('in0') },
-          { type: 'NO', addr: aIn(1), label: 'Stop_OK', active: x0 && x1, forced: isForced('in1') },
-          { type: 'NO', addr: aIn(2), label: 'EStop_OK', active: runOk, forced: isForced('in2') },
-          { type: 'COIL', addr: aOut(1), label: 'CV102_Run', active: simState.out1, wireActive: runOk },
+          { type: 'NO', addr: aIn(1), label: 'PB_Stop', active: x0 && x1, forced: isForced('in1') },
+          { type: 'NO', addr: aIn(2), label: 'EStop', active: runOk, forced: isForced('in2') },
+          { type: 'COIL', addr: aOut(1), label: 'CV102_Hilir', active: simState.out1, wireActive: simState.out1 },
         ],
       },
       {
-        number: '001',
-        comment: 'CV-101 (Hulu) dikunci: hanya jalan jika CV-102 Run Feedback = ON',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.out0,
+        number: '001', comment: 'Tahap 2 — Conveyor Hulu (CV-101) baru boleh jalan jika Feedback Hilir aktif',
+        leftRailOn: run, power: simState.out0,
         elements: [
-          { type: 'NO', addr: aIn(0), label: 'Seq_Start', active: x0, forced: isForced('in0') },
-          { type: 'NO', addr: aIn(4), label: 'CV102_FB', active: x0 && x4 && simState.out1, forced: isForced('in4') },
-          { type: 'COIL', addr: aOut(0), label: 'CV101_Run', active: simState.out0, wireActive: simState.out0 },
+          { type: 'NO', addr: aOut(1), label: 'CV102_Cmd', active: simState.out1 },
+          { type: 'NO', addr: aIn(4), label: 'CV102_FB', active: simState.out0, forced: isForced('in4') },
+          { type: 'COIL', addr: aOut(0), label: 'CV101_Hulu', active: simState.out0, wireActive: simState.out0 },
         ],
       },
     ];
   }
 
-  if (simState.scenario === 'counter') {
-    const done = simState.cntVal >= simState.cntPreset;
-    return [
-      {
-        number: '000',
-        comment: 'Sensor Dump Bijih menghitung naik (CTU) setiap pulsa 0→1 sampai 5 batch',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: x4,
-        elements: [
-          { type: 'POS', addr: aIn(4), label: 'Dump_Pulse', active: x4, forced: isForced('in4') },
-          { type: 'CTU', addr: aCnt(0), sub: `CV=${simState.cntVal} / PV=${simState.cntPreset}`, active: done, wireActive: x4 },
-        ],
-      },
-      {
-        number: '001',
-        comment: 'Setelah 5 batch tercapai, aktifkan Water Spray Dust Suppression',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: simState.out0,
-        elements: [
-          { type: 'NO', addr: aCnt(0), label: 'Batch_Done', active: done },
-          { type: 'NO', addr: aIn(2), label: 'EStop_OK', active: done && x2, forced: isForced('in2') },
-          { type: 'COIL', addr: aOut(0), label: 'Spray_Valve', active: simState.out0, wireActive: done && x2 },
-        ],
-      },
-      {
-        number: '002',
-        comment: 'Tombol Reset mengembalikan nilai Counter ke 0',
-        leftRailOn: simState.cpuMode === 'RUN',
-        power: x5,
-        elements: [
-          { type: 'NO', addr: aIn(5), label: 'PB_ResetCnt', active: x5, forced: isForced('in5') },
-          { type: 'RST', addr: aCnt(0), label: 'Reset_CV=0', active: x5, wireActive: x5 },
-        ],
-      },
-    ];
-  }
-
-  // Scenario 6: Forward - Reverse Motorized Gate Valve with Cross-NC Interlock
+  // fwdrev
   const safe = x1 && x2 && !x3;
-  const fBranch = x0 || simState.out0;
-  const fLine = fBranch && safe && !simState.out1;
-  const rBranch = x4 || simState.out1;
-  const rLine = rBranch && safe && !simState.out0;
   return [
     {
-      number: '000',
-      comment: 'Buka Gate Valve (Forward) — Dikunci silang NC oleh Reverse agar tidak korsleting fasa',
-      leftRailOn: simState.cpuMode === 'RUN',
-      power: simState.out0,
+      number: '000', comment: 'Buka Valve (Forward) — dikunci silang (NC) oleh Close agar tidak korslet',
+      leftRailOn: run, power: simState.out0,
       elements: [
         {
-          type: 'BRANCH',
-          activeTop: x0,
-          activeBottom: simState.out0,
-          activeOut: fBranch,
+          type: 'BRANCH', activeTop: x0, activeBottom: simState.out0, activeOut: x0 || simState.out0,
           top: [{ type: 'NO', addr: aIn(0), label: 'PB_Open', active: x0, forced: isForced('in0') }],
-          bottom: [{ type: 'NO', addr: aOut(0), label: 'Seal_Fwd', active: simState.out0 }],
+          bottom: [{ type: 'NO', addr: aOut(0), label: 'Seal_Open', active: simState.out0 }],
         },
-        { type: 'NO', addr: aIn(1), label: 'PB_Stop(NC)', active: fBranch && x1, forced: isForced('in1') },
-        { type: 'NC', addr: aOut(1), label: 'Lock_NoRev', active: fLine },
-        { type: 'COIL', addr: aOut(0), label: 'Cont_OPEN', active: simState.out0, wireActive: fLine },
+        { type: 'NO', addr: aIn(1), label: 'Stop(NC)', active: (x0 || simState.out0) && x1, forced: isForced('in1') },
+        { type: 'NC', addr: aOut(1), label: 'ILK_Close', active: simState.out0 },
+        { type: 'COIL', addr: aOut(0), label: 'Valve_Open', active: simState.out0, wireActive: simState.out0 },
       ],
     },
     {
-      number: '001',
-      comment: 'Tutup Gate Valve (Reverse) — Dikunci silang NC oleh Forward ( harus tekan Stop dulu! )',
-      leftRailOn: simState.cpuMode === 'RUN',
-      power: simState.out1,
+      number: '001', comment: 'Tutup Valve (Reverse) — dikunci silang (NC) oleh Open',
+      leftRailOn: run, power: simState.out1,
       elements: [
         {
-          type: 'BRANCH',
-          activeTop: x4,
-          activeBottom: simState.out1,
-          activeOut: rBranch,
+          type: 'BRANCH', activeTop: x4, activeBottom: simState.out1, activeOut: x4 || simState.out1,
           top: [{ type: 'NO', addr: aIn(4), label: 'PB_Close', active: x4, forced: isForced('in4') }],
-          bottom: [{ type: 'NO', addr: aOut(1), label: 'Seal_Rev', active: simState.out1 }],
+          bottom: [{ type: 'NO', addr: aOut(1), label: 'Seal_Close', active: simState.out1 }],
         },
-        { type: 'NO', addr: aIn(1), label: 'PB_Stop(NC)', active: rBranch && x1, forced: isForced('in1') },
-        { type: 'NC', addr: aOut(0), label: 'Lock_NoFwd', active: rLine },
-        { type: 'COIL', addr: aOut(1), label: 'Cont_CLOSE', active: simState.out1, wireActive: rLine },
+        { type: 'NO', addr: aIn(1), label: 'Stop(NC)', active: (x4 || simState.out1) && x1, forced: isForced('in1') },
+        { type: 'NC', addr: aOut(0), label: 'ILK_Open', active: simState.out1 && safe },
+        { type: 'COIL', addr: aOut(1), label: 'Valve_Close', active: simState.out1, wireActive: simState.out1 },
       ],
     },
   ];
@@ -411,46 +744,80 @@ function buildScenarioRungs(v) {
 
 function renderWaveformSVG(v) {
   const hist = simState.waveHistory;
-  const W = 680;
-  const H = 122;
-  const padL = 104;
-  const padR = 14;
-  const plotW = W - padL - padR;
-  const maxN = 48;
-
-  const chs = [
-    { key: 'i0', label: v.addr.input(0), color: '#0b5c8e', yLow: 30, yHigh: 16 },
-    { key: 'iAux', label: simState.scenario === 'counter' || simState.scenario === 'fwdrev' ? v.addr.input(4) : 'Safety_OK', color: '#64748b', yLow: 58, yHigh: 44 },
-    { key: 'o0', label: v.addr.output(0), color: '#16a34a', yLow: 86, yHigh: 72 },
-    { key: 'o1', label: simState.scenario === 'ton' ? 'Sirine' : v.addr.output(1), color: '#b45309', yLow: 114, yHigh: 100 },
+  const s = simState.scenario;
+  let chLabels = [
+    { key: 'c0', label: `${v.addr.input(0)} Start`, color: '#0b5c8e' },
+    { key: 'c1', label: 'Safety OK', color: '#475569' },
+    { key: 'c2', label: `${v.addr.output(0)} Out0`, color: '#16a34a' },
+    { key: 'c3', label: s === 'ton' ? 'Sirine' : `${v.addr.output(1)} Out1`, color: '#d97706' },
   ];
+  if (s === 'timers') {
+    chLabels = [
+      { key: 'c0', label: `${v.addr.input(0)} IN`, color: '#0b5c8e' },
+      { key: 'c1', label: 'TON (On-Dly)', color: '#16a34a' },
+      { key: 'c2', label: 'TOF (Off-Dly)', color: '#d97706' },
+      { key: 'c3', label: 'TP (Pulse)', color: '#7c3aed' },
+    ];
+  } else if (s === 'ctuctd') {
+    chLabels = [
+      { key: 'c0', label: 'Pulsa UP', color: '#0b5c8e' },
+      { key: 'c1', label: 'Pulsa DOWN', color: '#475569' },
+      { key: 'c2', label: 'QU (Full)', color: '#16a34a' },
+      { key: 'c3', label: 'QD (Empty)', color: '#d97706' },
+    ];
+  } else if (s === 'pnpnpn') {
+    chLabels = [
+      { key: 'c0', label: 'Sensor PNP', color: '#0b5c8e' },
+      { key: 'c1', label: 'Sensor NPN', color: '#475569' },
+      { key: 'c2', label: 'PLC Bit PNP', color: '#16a34a' },
+      { key: 'c3', label: 'PLC Bit NPN', color: '#d97706' },
+    ];
+  } else if (s === 'vfd') {
+    chLabels = [
+      { key: 'c0', label: 'VFD Run', color: '#0b5c8e' },
+      { key: 'c1', label: 'Reverse', color: '#7c3aed' },
+      { key: 'c2', label: 'Motor >0Hz', color: '#16a34a' },
+      { key: 'c3', label: 'Fault', color: '#dc2626' },
+    ];
+  } else if (s === 'sequence') {
+    chLabels = [
+      { key: 'c0', label: 'Sirine', color: '#d97706' },
+      { key: 'c1', label: 'CV102 Hilir', color: '#16a34a' },
+      { key: 'c2', label: 'CV101 Hulu', color: '#0b5c8e' },
+      { key: 'c3', label: 'Feeder', color: '#7c3aed' },
+    ];
+  }
 
-  const stepX = plotW / maxN;
-  const paths = chs.map((ch) => {
-    let pts = '';
-    hist.forEach((sample, idx) => {
-      const x = padL + idx * stepX;
-      const y = sample[ch.key] ? ch.yHigh : ch.yLow;
+  const W = 680;
+  const H = 136;
+  const labelW = 104;
+  const plotW = W - labelW - 14;
+  const rowH = 30;
+  const n = Math.max(hist.length, 2);
+
+  const paths = chLabels.map((ch, rIdx) => {
+    const yHigh = 14 + rIdx * rowH;
+    const yLow = yHigh + 16;
+    let d = '';
+    hist.forEach((pt, idx) => {
+      const x = labelW + (idx / 47) * plotW;
+      const y = pt[ch.key] ? yHigh : yLow;
       if (idx === 0) {
-        pts += `M ${x.toFixed(1)} ${y}`;
+        d = `M ${x.toFixed(1)} ${y}`;
       } else {
-        const prevY = hist[idx - 1][ch.key] ? ch.yHigh : ch.yLow;
-        if (prevY !== y) pts += ` L ${x.toFixed(1)} ${prevY}`;
-        pts += ` L ${x.toFixed(1)} ${y}`;
+        const prevY = hist[idx - 1][ch.key] ? yHigh : yLow;
+        if (prevY !== y) d += ` L ${x.toFixed(1)} ${prevY}`;
+        d += ` L ${x.toFixed(1)} ${y}`;
       }
     });
     return `
-      <line x1="${padL}" y1="${ch.yLow}" x2="${W - padR}" y2="${ch.yLow}" stroke="#e2e8f0" stroke-width="1"/>
-      <text x="${padL - 8}" y="${ch.yLow - 2}" text-anchor="end" font-family="JetBrains Mono, monospace" font-size="9.5" font-weight="700" fill="${ch.color}">${ch.label}</text>
-      ${pts ? `<path d="${pts}" fill="none" stroke="${ch.color}" stroke-width="2" />` : ''}
+      <text x="8" y="${yLow - 3}" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="${ch.color}">${ch.label}</text>
+      <line x1="${labelW}" y1="${yLow}" x2="${W - 10}" y2="${yLow}" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3" />
+      ${n > 1 ? `<path d="${d}" fill="none" stroke="${ch.color}" stroke-width="2" />` : ''}
     `;
   }).join('');
 
-  return `
-    <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-subtle);border-radius:6px;">
-      ${paths}
-    </svg>
-  `;
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-subtle);border-radius:6px;">${paths}</svg>`;
 }
 
 function evalContact(type, val) {
@@ -463,119 +830,159 @@ function buildSandboxRung(v) {
   const outOn = simState.sbLogic === 'AND' ? (aOn && bOn) : (aOn || bOn);
 
   if (simState.sbLogic === 'AND') {
-    return [
-      {
-        number: 'SBX',
-        comment: 'Sandbox Seri (AND): Kedua kontak harus TRUE agar koil aktif',
-        leftRailOn: true,
-        power: outOn,
-        elements: [
-          { type: simState.sbA_type, addr: v.addr.input(6), label: 'Input_A', active: aOn },
-          { type: simState.sbB_type, addr: v.addr.input(7), label: 'Input_B', active: aOn && bOn },
-          { type: 'COIL', addr: v.addr.output(5), label: 'Out_Test', active: outOn, wireActive: outOn },
-        ],
-      },
-    ];
-  }
-
-  return [
-    {
+    return [{
       number: 'SBX',
-      comment: 'Sandbox Paralel (OR): Salah satu kontak TRUE membuat koil aktif',
-      leftRailOn: true,
-      power: outOn,
+      comment: 'Sandbox Seri (AND): Kedua kontak harus TRUE agar koil aktif',
+      leftRailOn: true, power: outOn,
       elements: [
-        {
-          type: 'BRANCH',
-          activeTop: aOn,
-          activeBottom: bOn,
-          activeOut: outOn,
-          top: [{ type: simState.sbA_type, addr: v.addr.input(6), label: 'Input_A', active: aOn }],
-          bottom: [{ type: simState.sbB_type, addr: v.addr.input(7), label: 'Input_B', active: bOn }],
-        },
+        { type: simState.sbA_type, addr: v.addr.input(6), label: 'Input_A', active: aOn },
+        { type: simState.sbB_type, addr: v.addr.input(7), label: 'Input_B', active: aOn && bOn },
         { type: 'COIL', addr: v.addr.output(5), label: 'Out_Test', active: outOn, wireActive: outOn },
       ],
-    },
-  ];
+    }];
+  }
+  return [{
+    number: 'SBX',
+    comment: 'Sandbox Paralel (OR): Salah satu kontak TRUE membuat koil aktif',
+    leftRailOn: true, power: outOn,
+    elements: [
+      {
+        type: 'BRANCH', activeTop: aOn, activeBottom: bOn, activeOut: outOn,
+        top: [{ type: simState.sbA_type, addr: v.addr.input(6), label: 'Input_A', active: aOn }],
+        bottom: [{ type: simState.sbB_type, addr: v.addr.input(7), label: 'Input_B', active: bOn }],
+      },
+      { type: 'COIL', addr: v.addr.output(5), label: 'Out_Test', active: outOn, wireActive: outOn },
+    ],
+  }];
 }
 
 function getScenarioSwitchDefs(v) {
+  const s = simState.scenario;
+  if (s === 'timers') {
+    return [{ key: 'in0', addr: v.addr.input(0), name: 'Trigger Timer (IN)', normalVal: false, momentaryCapable: true, isFault: false }];
+  }
+  if (s === 'ctuctd') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'Pulsa Naik (CTU +1)', normalVal: false, momentaryCapable: true, isFault: false },
+      { key: 'in4', addr: v.addr.input(4), name: 'Pulsa Turun (CTD −1)', normalVal: false, momentaryCapable: true, isFault: false },
+      { key: 'in3', addr: v.addr.input(3), name: 'Load Preset (LD → 5)', normalVal: false, momentaryCapable: true, isFault: false },
+      { key: 'in5', addr: v.addr.input(5), name: 'Reset Counter (R → 0)', normalVal: false, momentaryCapable: true, isFault: false },
+    ];
+  }
+  if (s === 'pnpnpn') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'Proximity PNP (+24V Out)', normalVal: false, momentaryCapable: false, isFault: false },
+      { key: 'in4', addr: v.addr.input(4), name: 'Proximity NPN (0V Out)', normalVal: false, momentaryCapable: false, isFault: false },
+    ];
+  }
+  if (s === 'vfd') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'VFD Start PB', normalVal: false, momentaryCapable: true, isFault: false },
+      { key: 'in1', addr: v.addr.input(1), name: 'VFD Stop PB (NC)', normalVal: true, momentaryCapable: true, isFault: false },
+      { key: 'in2', addr: v.addr.input(2), name: 'E-Stop (NC)', normalVal: true, momentaryCapable: false, isFault: false },
+      { key: 'in4', addr: v.addr.input(4), name: 'Selector Reverse', normalVal: false, momentaryCapable: false, isFault: false },
+      { key: 'in3', addr: v.addr.input(3), name: 'Simulasi VFD Fault', normalVal: false, momentaryCapable: false, isFault: true },
+      { key: 'in5', addr: v.addr.input(5), name: 'PB Reset VFD Fault', normalVal: false, momentaryCapable: true, isFault: false },
+    ];
+  }
+  if (s === 'permissive') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'PB Start Pompa', normalVal: false, momentaryCapable: true, isFault: false },
+      { key: 'in1', addr: v.addr.input(1), name: 'Permissive: Level ≥ 40%', normalVal: true, momentaryCapable: false, isFault: false },
+      { key: 'in2', addr: v.addr.input(2), name: 'Interlock: Seal Water OK', normalVal: true, momentaryCapable: false, isFault: false },
+      { key: 'in3', addr: v.addr.input(3), name: 'Trip: Overload Fault', normalVal: false, momentaryCapable: false, isFault: true },
+      { key: 'in5', addr: v.addr.input(5), name: 'PB Reset Trip Latch', normalVal: false, momentaryCapable: true, isFault: false },
+    ];
+  }
+  if (s === 'sequence') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'PB Auto Start Sequence', normalVal: false, momentaryCapable: true, isFault: false },
+      { key: 'in1', addr: v.addr.input(1), name: 'PB Normal Stop / Purge (NC)', normalVal: true, momentaryCapable: true, isFault: false },
+      { key: 'in2', addr: v.addr.input(2), name: 'E-Stop Darurat (NC)', normalVal: true, momentaryCapable: false, isFault: false },
+    ];
+  }
+
   const list = [
     {
-      key: 'in0',
-      addr: v.addr.input(0),
-      name: simState.scenario === 'duty' ? 'Auto Request' : simState.scenario === 'fwdrev' ? 'PB Open (Forward)' : 'PB Start / Run',
-      normalVal: false,
-      momentaryCapable: simState.scenario !== 'duty' && simState.scenario !== 'conveyor',
-      isFault: false,
+      key: 'in0', addr: v.addr.input(0),
+      name: s === 'duty' ? 'Auto Request' : s === 'fwdrev' ? 'PB Open (Forward)' : 'PB Start / Run',
+      normalVal: false, momentaryCapable: s !== 'duty' && s !== 'conveyor', isFault: false,
     },
-    {
-      key: 'in1',
-      addr: v.addr.input(1),
-      name: 'PB Stop (Wiring NC)',
-      normalVal: true,
-      momentaryCapable: true,
-      isFault: false,
-    },
-    {
-      key: 'in2',
-      addr: v.addr.input(2),
-      name: 'E-Stop (Selector NC)',
-      normalVal: true,
-      momentaryCapable: false,
-      isFault: false,
-    },
+    { key: 'in1', addr: v.addr.input(1), name: 'PB Stop (Wiring NC)', normalVal: true, momentaryCapable: true, isFault: false },
+    { key: 'in2', addr: v.addr.input(2), name: 'E-Stop (Selector NC)', normalVal: true, momentaryCapable: false, isFault: false },
   ];
-
-  if (simState.scenario === 'dol' || simState.scenario === 'duty' || simState.scenario === 'fwdrev') {
-    list.push({
-      key: 'in3',
-      addr: v.addr.input(3),
-      name: 'Overload Trip Relay',
-      normalVal: false,
-      momentaryCapable: false,
-      isFault: true,
-    });
+  if (s === 'dol' || s === 'duty' || s === 'fwdrev') {
+    list.push({ key: 'in3', addr: v.addr.input(3), name: 'Overload Trip Relay', normalVal: false, momentaryCapable: false, isFault: true });
   }
-  if (simState.scenario === 'conveyor') {
-    list.push({
-      key: 'in4',
-      addr: v.addr.input(4),
-      name: 'CV-102 Run Feedback',
-      normalVal: false,
-      momentaryCapable: false,
-      isFault: false,
-    });
+  if (s === 'conveyor') {
+    list.push({ key: 'in4', addr: v.addr.input(4), name: 'CV-102 Run Feedback', normalVal: false, momentaryCapable: false, isFault: false });
   }
-  if (simState.scenario === 'counter') {
-    list.push({
-      key: 'in4',
-      addr: v.addr.input(4),
-      name: 'Sensor Dump Pulsa',
-      normalVal: false,
-      momentaryCapable: true,
-      isFault: false,
-    });
-    list.push({
-      key: 'in5',
-      addr: v.addr.input(5),
-      name: 'PB Reset Counter',
-      normalVal: false,
-      momentaryCapable: true,
-      isFault: false,
-    });
-  }
-  if (simState.scenario === 'fwdrev') {
-    list.push({
-      key: 'in4',
-      addr: v.addr.input(4),
-      name: 'PB Close (Reverse)',
-      normalVal: false,
-      momentaryCapable: true,
-      isFault: false,
-    });
+  if (s === 'fwdrev') {
+    list.push({ key: 'in4', addr: v.addr.input(4), name: 'PB Close (Reverse)', normalVal: false, momentaryCapable: true, isFault: false });
   }
   return list;
+}
+
+function renderExtraPanel(v) {
+  const s = simState.scenario;
+  if (s === 'pnpnpn') {
+    return `
+      <div class="callout ${simState.plcComMode === '0V' ? 'callout-green' : 'callout-warn'}" style="margin:12px 0;">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+          <div>
+            <strong>Mode Wiring Terminal Common (COM) Kartu Input PLC ${v.shortName}:</strong>
+            <div style="font-size:12.5px;margin-top:4px;">
+              ${simState.plcComMode === '0V'
+                ? 'Saat ini <strong>COM terhubung ke 0V</strong> → Kartu input menerima arus +24V dari <strong>Sensor PNP</strong>. Sensor NPN tidak akan terbaca!'
+                : 'Saat ini <strong>COM terhubung ke +24V</strong> → Kartu input menerima tarikan 0V dari <strong>Sensor NPN</strong>. Sensor PNP tidak akan terbaca!'}
+            </div>
+          </div>
+          <div class="seg-group">
+            <button class="seg-btn ${simState.plcComMode === '0V' ? 'active' : ''}" data-com-mode="0V">COM → 0V (Cocok PNP)</button>
+            <button class="seg-btn ${simState.plcComMode === '24V' ? 'active' : ''}" data-com-mode="24V">COM → +24V (Cocok NPN)</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (s === 'vfd') {
+    const rpm = Math.round((simState.vfdActHz / 50) * 1480);
+    const ma = (4 + (simState.vfdRefHz / 50) * 16).toFixed(1);
+    return `
+      <div class="surface" style="margin:12px 0;padding:12px 14px;background:#f8fafc;">
+        <div class="grid-2" style="align-items:center;">
+          <div class="slider-row" style="margin:0;">
+            <div class="slider-label">
+              <span>Referensi Frekuensi VFD (${v.addr.analogOut(0)} · ${ma} mA)</span>
+              <span class="mono" id="vfdRefLabel">${simState.vfdRefHz} Hz</span>
+            </div>
+            <input type="range" id="vfdRefSlider" min="10" max="50" step="1" value="${simState.vfdRefHz}" />
+          </div>
+          <div class="metric-row-4" style="margin:0;grid-template-columns:repeat(3,1fr);">
+            <div class="metric-card"><div class="m-label">Frekuensi Aktual</div><div class="m-value mono" id="vfdActHzVal">${simState.vfdActHz.toFixed(1)} Hz</div></div>
+            <div class="metric-card"><div class="m-label">Putaran Motor</div><div class="m-value mono" id="vfdRpmVal">${rpm} RPM</div></div>
+            <div class="metric-card"><div class="m-label">Arah &amp; Status</div><div class="m-value" style="font-size:12px;" id="vfdDirVal">${simState.vfdFaultLatch ? 'FAULT!' : simState.vfdRun ? (simState.vfdRev ? 'REVERSE' : 'FORWARD') : 'STOP'}</div></div>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+  if (s === 'sequence') {
+    const stepLabels = {
+      0: 'STEP 0 · IDLE (Semua Berhenti)',
+      10: 'STEP 10 · SIRINE PRE-START (2.5 dtk)',
+      20: 'STEP 20 · START CV-102 HILIR',
+      30: 'STEP 30 · START CV-101 HULU',
+      40: 'STEP 40 · RUNNING PENUH (+ FEEDER)',
+      50: 'STEP 50 · NORMAL STOP PURGE (Kosongkan Belt 4 dtk)',
+    };
+    return `
+      <div class="callout ${simState.seqStep === 40 ? 'callout-green' : simState.seqStep === 50 ? 'callout-warn' : ''}" style="margin:12px 0;" id="seqBanner">
+        <strong>Status Sequence (${v.addr.word(10)}):</strong> ${stepLabels[simState.seqStep]}
+      </div>
+    `;
+  }
+  return '';
 }
 
 function renderDynamicParts() {
@@ -599,19 +1006,59 @@ function renderDynamicParts() {
 
   const statusHost = currentMount.querySelector('#simOutputStatus');
   if (statusHost) {
-    let html = `<span class="tag ${simState.out0 ? 'tag-green' : 'tag-slate'} mono">${v.addr.output(0)}: ${simState.out0 ? 'ON (1)' : 'OFF (0)'}</span>`;
-    if (simState.scenario === 'ton') {
-      html += `<span class="tag ${simState.hornOn ? 'tag-amber' : 'tag-slate'}">Sirine: ${simState.hornOn ? 'BUNYI!' : 'MATI'}</span>`;
-      html += `<span class="tag tag-blue mono">${simState.tmrAcc.toFixed(1)}s / ${simState.tmrPreset.toFixed(1)}s</span>`;
-    } else if (simState.scenario === 'duty' || simState.scenario === 'conveyor' || simState.scenario === 'fwdrev') {
-      html += `<span class="tag ${simState.out1 ? 'tag-green' : 'tag-slate'} mono">${v.addr.output(1)}: ${simState.out1 ? 'ON (1)' : 'OFF (0)'}</span>`;
-    } else if (simState.scenario === 'counter') {
+    const s = simState.scenario;
+    let html = '';
+    if (s === 'timers') {
+      html += `<span class="tag ${simState.tonQ ? 'tag-green' : 'tag-slate'} mono">TON: ${simState.tonQ ? '1' : '0'} (${simState.tonAcc.toFixed(1)}s)</span>`;
+      html += `<span class="tag ${simState.tofQ ? 'tag-amber' : 'tag-slate'} mono">TOF: ${simState.tofQ ? '1' : '0'} (${simState.tofAcc.toFixed(1)}s)</span>`;
+      html += `<span class="tag ${simState.tpQ ? 'tag-blue' : 'tag-slate'} mono">TP: ${simState.tpQ ? '1' : '0'} (${simState.tpAcc.toFixed(1)}s)</span>`;
+    } else if (s === 'ctuctd') {
       html += `<span class="tag tag-blue mono">${v.addr.counter(0)}: ${simState.cntVal} / ${simState.cntPreset}</span>`;
+      html += `<span class="tag ${simState.out0 ? 'tag-green' : 'tag-slate'}">Full (QU): ${simState.out0 ? 'YA' : 'TIDAK'}</span>`;
+      html += `<span class="tag ${simState.out1 ? 'tag-amber' : 'tag-slate'}">Empty (QD): ${simState.out1 ? 'YA' : 'TIDAK'}</span>`;
+    } else if (s === 'vfd') {
+      html += `<span class="tag ${simState.vfdFaultLatch ? 'tag-red' : simState.vfdRun ? 'tag-green' : 'tag-slate'} mono">${simState.vfdFaultLatch ? 'FAULT' : simState.vfdRun ? 'RUN' : 'STOP'} · ${simState.vfdActHz.toFixed(1)} Hz</span>`;
+    } else if (s === 'sequence') {
+      html += `<span class="tag tag-blue mono">Step ${simState.seqStep}</span>`;
+      html += `<span class="tag ${simState.out1 ? 'tag-green' : 'tag-slate'}">CV102</span>`;
+      html += `<span class="tag ${simState.out0 ? 'tag-green' : 'tag-slate'}">CV101</span>`;
+      html += `<span class="tag ${simState.out2 ? 'tag-green' : 'tag-slate'}">Feeder</span>`;
+    } else {
+      html += `<span class="tag ${simState.out0 ? 'tag-green' : 'tag-slate'} mono">${v.addr.output(0)}: ${simState.out0 ? 'ON (1)' : 'OFF (0)'}</span>`;
+      if (s === 'ton') {
+        html += `<span class="tag ${simState.hornOn ? 'tag-amber' : 'tag-slate'}">Sirine: ${simState.hornOn ? 'BUNYI!' : 'MATI'}</span>`;
+        html += `<span class="tag tag-blue mono">${simState.tmrAcc.toFixed(1)}s / ${simState.tmrPreset.toFixed(1)}s</span>`;
+      } else if (['duty', 'conveyor', 'fwdrev', 'pnpnpn', 'permissive'].includes(s)) {
+        html += `<span class="tag ${simState.out1 ? (s === 'permissive' ? 'tag-red' : 'tag-green') : 'tag-slate'} mono">${s === 'permissive' ? 'Trip Latch' : v.addr.output(1)}: ${simState.out1 ? 'ON (1)' : 'OFF (0)'}</span>`;
+      }
     }
     statusHost.innerHTML = html;
   }
 
-  // Update switch visual states cleanly
+  // Live VFD & Sequence dynamic numbers without full remount
+  if (simState.scenario === 'vfd') {
+    const hzEl = currentMount.querySelector('#vfdActHzVal');
+    const rpmEl = currentMount.querySelector('#vfdRpmVal');
+    const dirEl = currentMount.querySelector('#vfdDirVal');
+    if (hzEl) hzEl.textContent = `${simState.vfdActHz.toFixed(1)} Hz`;
+    if (rpmEl) rpmEl.textContent = `${Math.round((simState.vfdActHz / 50) * 1480)} RPM`;
+    if (dirEl) dirEl.textContent = simState.vfdFaultLatch ? 'FAULT!' : simState.vfdRun ? (simState.vfdRev ? 'REVERSE' : 'FORWARD') : 'STOP';
+  }
+  if (simState.scenario === 'sequence') {
+    const banner = currentMount.querySelector('#seqBanner');
+    if (banner) {
+      const stepLabels = {
+        0: 'STEP 0 · IDLE (Semua Berhenti)',
+        10: `STEP 10 · SIRINE PRE-START (${simState.seqTmr.toFixed(1)}s / 2.5s)`,
+        20: `STEP 20 · START CV-102 HILIR (${simState.seqTmr.toFixed(1)}s / 2.5s)`,
+        30: `STEP 30 · START CV-101 HULU (${simState.seqTmr.toFixed(1)}s / 2.5s)`,
+        40: 'STEP 40 · RUNNING PENUH (+ FEEDER)',
+        50: `STEP 50 · NORMAL STOP PURGE (${simState.seqTmr.toFixed(1)}s / 4.0s)`,
+      };
+      banner.innerHTML = `<strong>Status Sequence (${v.addr.word(10)}):</strong> ${stepLabels[simState.seqStep]}`;
+    }
+  }
+
   getScenarioSwitchDefs(v).forEach((def) => {
     const card = currentMount.querySelector(`[data-sw-card="${def.key}"]`);
     if (!card) return;
@@ -622,9 +1069,7 @@ function renderDynamicParts() {
     card.classList.toggle('forced', forced);
     const valSpan = card.querySelector('.sw-state-val');
     if (valSpan) {
-      valSpan.textContent = forced
-        ? `FRC=${eff ? '1' : '0'}`
-        : `Fisik=${simState[def.key] ? '1' : '0'}`;
+      valSpan.textContent = forced ? `FRC=${eff ? '1' : '0'}` : `Fisik=${simState[def.key] ? '1' : '0'}`;
     }
   });
 
@@ -658,10 +1103,15 @@ export function mountLadderSim(container, vendorId) {
   const scenarios = [
     { id: 'dol', label: '1. DOL Seal-In' },
     { id: 'ton', label: '2. Timer Sirine (TON)' },
-    { id: 'duty', label: '3. Duty/Standby Pump' },
-    { id: 'conveyor', label: '4. Conveyor Interlock' },
-    { id: 'counter', label: '5. Counter Batch (CTU)' },
-    { id: 'fwdrev', label: '6. Forward–Reverse Valve' },
+    { id: 'timers', label: '3. TON / TOF / TP' },
+    { id: 'ctuctd', label: '4. Counter CTU & CTD' },
+    { id: 'pnpnpn', label: '5. Sensor PNP vs NPN' },
+    { id: 'vfd', label: '6. Kontrol VFD / Inverter' },
+    { id: 'permissive', label: '7. Permissive & Interlock' },
+    { id: 'sequence', label: '8. Auto Sequence + Purge' },
+    { id: 'duty', label: '9. Duty/Standby Pump' },
+    { id: 'conveyor', label: '10. Conveyor Interlock' },
+    { id: 'fwdrev', label: '11. Forward–Reverse' },
   ];
 
   const switchDefs = getScenarioSwitchDefs(v);
@@ -669,14 +1119,13 @@ export function mountLadderSim(container, vendorId) {
   container.innerHTML = `
     <div class="page-header">
       <div>
-        <h1>Ladder Logic Simulator</h1>
-        <p>Uji eksekusi <em>Scan Cycle</em> PLC secara langsung: atur mode CPU (<code>RUN</code> / <code>STOP</code> / <code>+1 Scan</code>), coba fitur <strong>Force I/O</strong>, tombol <em>Momentary</em> panel, dan amati grafik gelombang waktunya.</p>
+        <h1>Ladder Logic Simulator Lengkap (11 Skenario)</h1>
+        <p>Uji langsung <strong>TON/TOF/TP</strong>, <strong>CTU/CTD</strong>, <strong>PNP/NPN</strong>, <strong>VFD</strong>, <strong>Permissive &amp; Interlock</strong>, hingga <strong>Auto Sequence</strong> lengkap dengan kontrol CPU, Force I/O, dan Logic Analyzer.</p>
       </div>
       <span class="tag tag-blue">Platform: ${v.name}</span>
     </div>
 
     <div class="surface">
-      <!-- CPU Control Bar -->
       <div class="cpu-bar">
         <div class="cpu-bar-group">
           <span class="cpu-led ${simState.cpuMode === 'RUN' ? 'run' : 'stop'}"></span>
@@ -685,26 +1134,26 @@ export function mountLadderSim(container, vendorId) {
             <button class="seg-btn ${simState.cpuMode === 'RUN' ? 'active-run' : ''}" data-cpu-mode="RUN" id="btnCpuRun">RUN</button>
             <button class="seg-btn ${simState.cpuMode === 'STOP' ? 'active-stop' : ''}" data-cpu-mode="STOP" id="btnCpuStop">STOP</button>
           </div>
-          <button class="btn btn-xs btn-secondary" id="btnSingleScan" ${simState.cpuMode === 'RUN' ? 'disabled' : ''} title="Jalankan tepat 1 putaran siklus scan">+1 Scan</button>
+          <button class="btn btn-xs btn-secondary" id="btnSingleScan" ${simState.cpuMode === 'RUN' ? 'disabled' : ''}>+1 Scan</button>
           <span class="mono" style="font-size:11.5px;color:var(--ink-muted);" id="simScanCounter">Scan #${simState.scanCount}</span>
         </div>
 
         <div class="cpu-bar-group">
           <span style="font-size:12px;color:var(--ink-muted);font-weight:600;">Kecepatan:</span>
           <div class="seg-group">
-            <button class="seg-btn ${simState.scanMs === 100 ? 'active' : ''}" data-scan-ms="100">Normal (100ms)</button>
-            <button class="seg-btn ${simState.scanMs === 600 ? 'active' : ''}" data-scan-ms="600">Lambat (600ms)</button>
+            <button class="seg-btn ${simState.scanMs === 100 ? 'active' : ''}" data-scan-ms="100">Normal</button>
+            <button class="seg-btn ${simState.scanMs === 600 ? 'active' : ''}" data-scan-ms="600">Lambat</button>
           </div>
 
           <span style="font-size:12px;color:var(--ink-muted);font-weight:600;margin-left:4px;">Tombol PB:</span>
-          <div class="seg-group" title="Toggle = klik sekali mengunci; Momentary = aktif hanya selama tombol ditahan mouse/jari">
+          <div class="seg-group">
             <button class="seg-btn ${simState.switchMode === 'toggle' ? 'active' : ''}" data-sw-mode="toggle">Klik Kunci</button>
-            <button class="seg-btn ${simState.switchMode === 'momentary' ? 'active' : ''}" data-sw-mode="momentary">Tekan-Lepas (Asli)</button>
+            <button class="seg-btn ${simState.switchMode === 'momentary' ? 'active' : ''}" data-sw-mode="momentary">Tekan-Lepas</button>
           </div>
         </div>
       </div>
 
-      <div class="surface-header">
+      <div class="surface-header" style="flex-direction:column;align-items:flex-start;gap:10px;">
         <div class="pill-tabs" id="simScenarioTabs">
           ${scenarios.map((s) => `<button class="pill-tab ${simState.scenario === s.id ? 'active' : ''}" data-scenario="${s.id}">${s.label}</button>`).join('')}
         </div>
@@ -712,12 +1161,12 @@ export function mountLadderSim(container, vendorId) {
       </div>
 
       <div id="simForceBanner" style="margin-bottom:8px;"></div>
+      <div id="simExtraPanel">${renderExtraPanel(v)}</div>
       <div class="ladder-frame" id="simLadderHost"></div>
 
-      <!-- Field Input Panel with Force Controls -->
       <div style="margin-top:16px;">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-          <div class="section-label" style="margin:0;">Panel Sakelar Lapangan &amp; Force Table (${simState.switchMode === 'momentary' ? 'Mode Tombol Tekan-Lepas Pegas' : 'Mode Klik Toggle'})</div>
+          <div class="section-label" style="margin:0;">Panel Sakelar Lapangan &amp; Force Table (${simState.switchMode === 'momentary' ? 'Mode Tekan-Lepas Pegas' : 'Mode Klik Toggle'})</div>
           <button class="btn btn-xs btn-secondary" id="btnClearForces">Bersihkan Semua Force</button>
         </div>
 
@@ -727,7 +1176,7 @@ export function mountLadderSim(container, vendorId) {
             const forced = isForced(def.key);
             const subHint = simState.switchMode === 'momentary' && def.momentaryCapable
               ? 'Tahan tombol mouse/jari'
-              : def.normalVal ? 'Normal = 1 (NC Fail-Safe)' : 'Klik untuk ubah 0/1';
+              : def.normalVal ? 'Normal = 1 (NC / Sehat)' : 'Klik untuk ubah 0/1';
             return `
               <div class="io-switch-card ${eff ? (def.isFault ? 'trip' : 'on') : ''} ${forced ? 'forced' : ''}" data-sw-card="${def.key}">
                 <div class="io-switch-top">
@@ -741,9 +1190,7 @@ export function mountLadderSim(container, vendorId) {
                   <button class="btn btn-xs btn-secondary" style="flex:1;" data-act-input="${def.key}" data-momentary="${def.momentaryCapable ? '1' : '0'}" data-normal="${def.normalVal ? '1' : '0'}">
                     ${simState.switchMode === 'momentary' && def.momentaryCapable ? 'Tekan PB' : 'Ubah Sakelar'}
                   </button>
-                  <button class="btn btn-xs ${forced ? 'btn-warning' : 'btn-secondary'}" data-cycle-force="${def.key}" title="Siklus Force: Tanpa Force → Force 1 → Force 0">
-                    FRC
-                  </button>
+                  <button class="btn btn-xs ${forced ? 'btn-warning' : 'btn-secondary'}" data-cycle-force="${def.key}" title="Siklus Force: Off → Force 1 → Force 0">FRC</button>
                 </div>
               </div>
             `;
@@ -751,7 +1198,6 @@ export function mountLadderSim(container, vendorId) {
         </div>
       </div>
 
-      <!-- Real-Time Digital Waveform Logic Analyzer -->
       <div style="margin-top:16px;">
         <div class="section-label">Logic Analyzer / Grafik Gelombang Waktu Real-Time</div>
         <div id="simWaveformHost"></div>
@@ -801,77 +1247,51 @@ export function mountLadderSim(container, vendorId) {
     </div>
   `;
 
-  // CPU mode controls
+  // Bind controls
   container.querySelectorAll('[data-cpu-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      simState.cpuMode = btn.dataset.cpuMode;
-      mountLadderSim(container, currentVendorId);
-    });
+    btn.addEventListener('click', () => { simState.cpuMode = btn.dataset.cpuMode; mountLadderSim(container, currentVendorId); });
   });
-
-  container.querySelector('#btnSingleScan').addEventListener('click', () => {
-    stepLogic(simState.scanMs / 1000);
-    renderDynamicParts();
-  });
-
+  container.querySelector('#btnSingleScan').addEventListener('click', () => { stepLogic(simState.scanMs / 1000); renderDynamicParts(); });
   container.querySelectorAll('[data-scan-ms]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      simState.scanMs = Number(btn.dataset.scanMs);
-      mountLadderSim(container, currentVendorId);
-    });
+    btn.addEventListener('click', () => { simState.scanMs = Number(btn.dataset.scanMs); mountLadderSim(container, currentVendorId); });
   });
-
   container.querySelectorAll('[data-sw-mode]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      simState.switchMode = btn.dataset.swMode;
-      resetScenarioInternals();
-      mountLadderSim(container, currentVendorId);
-    });
+    btn.addEventListener('click', () => { simState.switchMode = btn.dataset.swMode; resetScenarioInternals(); mountLadderSim(container, currentVendorId); });
   });
-
-  // Scenario tabs
   container.querySelectorAll('[data-scenario]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      simState.scenario = btn.dataset.scenario;
-      resetScenarioInternals();
-      mountLadderSim(container, currentVendorId);
-    });
+    btn.addEventListener('click', () => { simState.scenario = btn.dataset.scenario; resetScenarioInternals(); mountLadderSim(container, currentVendorId); });
   });
 
-  // Field switch buttons (Toggle vs Momentary Pushbutton)
+  // Extra panel bindings (PNP/NPN COM mode & VFD Hz slider)
+  container.querySelectorAll('[data-com-mode]').forEach((btn) => {
+    btn.addEventListener('click', () => { simState.plcComMode = btn.dataset.comMode; mountLadderSim(container, currentVendorId); });
+  });
+  const vfdSlider = container.querySelector('#vfdRefSlider');
+  if (vfdSlider) {
+    vfdSlider.addEventListener('input', (e) => {
+      simState.vfdRefHz = Number(e.target.value);
+      const lbl = container.querySelector('#vfdRefLabel');
+      if (lbl) lbl.textContent = `${simState.vfdRefHz} Hz`;
+      renderDynamicParts();
+    });
+  }
+
   container.querySelectorAll('[data-act-input]').forEach((btn) => {
     const k = btn.dataset.actInput;
     const isMom = simState.switchMode === 'momentary' && btn.dataset.momentary === '1';
     const normalVal = btn.dataset.normal === '1';
-
     if (isMom) {
-      const press = (e) => {
-        e.preventDefault();
-        simState[k] = !normalVal;
-        if (simState.cpuMode === 'RUN') stepLogic(0);
-        renderDynamicParts();
-      };
-      const release = () => {
-        if (simState[k] !== normalVal) {
-          simState[k] = normalVal;
-          if (simState.cpuMode === 'RUN') stepLogic(0);
-          renderDynamicParts();
-        }
-      };
+      const press = (e) => { e.preventDefault(); simState[k] = !normalVal; if (simState.cpuMode === 'RUN') stepLogic(0); renderDynamicParts(); };
+      const release = () => { if (simState[k] !== normalVal) { simState[k] = normalVal; if (simState.cpuMode === 'RUN') stepLogic(0); renderDynamicParts(); } };
       btn.addEventListener('pointerdown', press);
       btn.addEventListener('pointerup', release);
       btn.addEventListener('pointerleave', release);
       btn.addEventListener('pointercancel', release);
     } else {
-      btn.addEventListener('click', () => {
-        simState[k] = !simState[k];
-        if (simState.cpuMode === 'RUN') stepLogic(0);
-        renderDynamicParts();
-      });
+      btn.addEventListener('click', () => { simState[k] = !simState[k]; if (simState.cpuMode === 'RUN') stepLogic(0); renderDynamicParts(); });
     }
   });
 
-  // Force I/O cycle: null -> true -> false -> null
   container.querySelectorAll('[data-cycle-force]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const k = btn.dataset.cycleForce;
@@ -888,19 +1308,9 @@ export function mountLadderSim(container, vendorId) {
     mountLadderSim(container, currentVendorId);
   });
 
-  // Sandbox controls
-  container.querySelector('#sbLogicSel').addEventListener('change', (e) => {
-    simState.sbLogic = e.target.value;
-    renderDynamicParts();
-  });
-  container.querySelector('#sbAType').addEventListener('change', (e) => {
-    simState.sbA_type = e.target.value;
-    renderDynamicParts();
-  });
-  container.querySelector('#sbBType').addEventListener('change', (e) => {
-    simState.sbB_type = e.target.value;
-    renderDynamicParts();
-  });
+  container.querySelector('#sbLogicSel').addEventListener('change', (e) => { simState.sbLogic = e.target.value; renderDynamicParts(); });
+  container.querySelector('#sbAType').addEventListener('change', (e) => { simState.sbA_type = e.target.value; renderDynamicParts(); });
+  container.querySelector('#sbBType').addEventListener('change', (e) => { simState.sbB_type = e.target.value; renderDynamicParts(); });
   container.querySelector('#sbAToggle').addEventListener('click', (e) => {
     simState.sbA_val = !simState.sbA_val;
     e.currentTarget.className = `btn btn-sm ${simState.sbA_val ? 'btn-success' : 'btn-secondary'}`;
@@ -914,9 +1324,7 @@ export function mountLadderSim(container, vendorId) {
     renderDynamicParts();
   });
 
-  if (simState.waveHistory.length === 0) {
-    recordWaveform();
-  }
+  if (simState.waveHistory.length === 0) recordWaveform();
   renderDynamicParts();
   startScanInterval();
 }

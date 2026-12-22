@@ -21,7 +21,7 @@ const COLORS = {
   forceText: '#ffffff',
 };
 
-const BLOCK_TYPES = new Set(['TON', 'TOF', 'CTU', 'CTD', 'CMP', 'MOV', 'ADD']);
+const BLOCK_TYPES = new Set(['TON', 'TOF', 'TP', 'CTU', 'CTD', 'CMP', 'MOV', 'ADD', 'VFD']);
 
 function escapeXml(str) {
   return String(str ?? '')
