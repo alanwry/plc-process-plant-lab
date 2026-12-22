@@ -923,11 +923,28 @@ function getScenarioSwitchDefs(v) {
   return list;
 }
 
+const SCENARIO_GUIDES = {
+  dol: 'Klik PB Start sekali lalu matikan lagi → perhatikan kontak Seal_In mengunci motor tetap jalan. Putuskan PB Stop atau E-Stop (ubah jadi 0) untuk mematikan motor (fail-safe NC).',
+  ton: 'Aktifkan PB Start → Sirine langsung berbunyi selama 5 detik (Timer TON menghitung). Setelah 5 detik selesai, sirine mati dan Motor_Run baru menyala.',
+  timers: 'Nyalakan Trigger Timer (IN) lalu tunggu 4 detik, kemudian matikan lagi → amati Grafik Gelombang di bawah: TON tunda nyala, TOF tunda mati, TP nyala tepat 3 detik pada sisi naik!',
+  ctuctd: 'Klik Pulsa Naik (CTU) berulang hingga 5x → Hopper_Full (QU) menyala. Lalu klik Pulsa Turun (CTD) hingga 0 → Hopper_Empty (QD) menyala. Coba juga tombol Load Preset (LD) & Reset (R).',
+  pnpnpn: 'Ubah mode COM di bawah antara "COM → 0V" dan "COM → +24V", lalu nyalakan Sensor PNP & NPN → lihat langsung bahwa sensor yang salah polaritas COM tidak akan terbaca PLC!',
+  vfd: 'Klik VFD Start PB, lalu geser slider Frekuensi (10–50 Hz) dan lihat Hz & RPM naik bertahap (ramp). Coba aktifkan Selector Reverse, lalu uji Simulasi VFD Fault dan PB Reset.',
+  permissive: '1) Klik PB Start saat Permissive = 1 → Pompa jalan. 2) Matikan Permissive Level ≥ 40% → Pompa TETAP JALAN! 3) Matikan Interlock Seal Water → Pompa LANGSUNG STOP! 4) Coba Trip Overload → terkunci sampai PB Reset ditekan.',
+  sequence: 'Klik PB Auto Start Sequence → tonton urutan otomatis: Step 10 Sirine (2.5 dtk) → Step 20 CV-102 Hilir → Step 30 CV-101 Hulu → Step 40 Feeder. Klik Normal Stop (ubah jadi 0) untuk melihat Purge Stop (Feeder & Hulu mati dulu, Hilir bersih 4 dtk)!',
+  duty: 'Nyalakan Auto Request → Pompa Duty (PP-201) menyala. Sekarang nyalakan Overload Trip PP-201 → lihat Pompa Standby (PP-202) langsung mengambil alih otomatis!',
+  conveyor: 'Nyalakan Seq_Start → hanya CV-102 Hilir yang jalan. Baru setelah CV-102 Run Feedback = 1, CV-101 Hulu diizinkan menyala. Jika Hilir mati, Hulu ikut mati seketika.',
+  fwdrev: 'Nyalakan PB Open (Forward) → Valve_Open menyala. Coba tekan PB Close (Reverse) saat masih Open → tertahan oleh NC Interlock Silang! Tekan Stop dulu baru bisa Reverse.',
+};
+
 function renderExtraPanel(v) {
   const s = simState.scenario;
+  const guideHtml = SCENARIO_GUIDES[s]
+    ? `<div class="callout" style="margin:0 0 10px;font-size:12.5px;"><strong>Cara Uji Skenario Ini:</strong> ${SCENARIO_GUIDES[s]}</div>`
+    : '';
   if (s === 'pnpnpn') {
-    return `
-      <div class="callout ${simState.plcComMode === '0V' ? 'callout-green' : 'callout-warn'}" style="margin:12px 0;">
+    return `${guideHtml}
+      <div class="callout ${simState.plcComMode === '0V' ? 'callout-green' : 'callout-warn'}" style="margin:0 0 12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
           <div>
             <strong>Mode Wiring Terminal Common (COM) Kartu Input PLC ${v.shortName}:</strong>
@@ -948,8 +965,8 @@ function renderExtraPanel(v) {
   if (s === 'vfd') {
     const rpm = Math.round((simState.vfdActHz / 50) * 1480);
     const ma = (4 + (simState.vfdRefHz / 50) * 16).toFixed(1);
-    return `
-      <div class="surface" style="margin:12px 0;padding:12px 14px;background:#f8fafc;">
+    return `${guideHtml}
+      <div class="surface" style="margin:0 0 12px;padding:12px 14px;background:#f8fafc;">
         <div class="grid-2" style="align-items:center;">
           <div class="slider-row" style="margin:0;">
             <div class="slider-label">
@@ -976,13 +993,13 @@ function renderExtraPanel(v) {
       40: 'STEP 40 · RUNNING PENUH (+ FEEDER)',
       50: 'STEP 50 · NORMAL STOP PURGE (Kosongkan Belt 4 dtk)',
     };
-    return `
-      <div class="callout ${simState.seqStep === 40 ? 'callout-green' : simState.seqStep === 50 ? 'callout-warn' : ''}" style="margin:12px 0;" id="seqBanner">
+    return `${guideHtml}
+      <div class="callout ${simState.seqStep === 40 ? 'callout-green' : simState.seqStep === 50 ? 'callout-warn' : ''}" style="margin:0 0 12px;" id="seqBanner">
         <strong>Status Sequence (${v.addr.word(10)}):</strong> ${stepLabels[simState.seqStep]}
       </div>
     `;
   }
-  return '';
+  return guideHtml;
 }
 
 function renderDynamicParts() {

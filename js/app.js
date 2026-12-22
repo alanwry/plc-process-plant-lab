@@ -11,6 +11,7 @@ import { mountPlantSim, stopPlantSim } from './plant-sim.js';
 import { mountAnalogPid } from './analog-pid.js';
 import { mountCommsLab } from './comms-lab.js';
 import { mountWiringLab } from './wiring-lab.js';
+import { mountExamCheatSheet } from './exam-cheatsheet.js';
 import { mountLadderEditor, stopLadderEditor } from './ladder-editor.js';
 import { renderModuleVisual } from './module-visuals.js';
 import { OFFICIAL_REFERENCES, GLOSSARY_TERMS, getReferencesByIds } from './references-data.js';
@@ -211,9 +212,10 @@ function renderHome() {
           <button class="btn btn-primary" id="btnHeroResume">
             ${doneCount === 0 ? `Mulai dari Modul 1 (${nextMod.title.split(',')[0]})` : `Lanjut Modul ${nextIdx}: ${nextMod.title.slice(0, 32)}…`}
           </button>
-          <button class="btn btn-secondary" data-go="ladder-sim">Ladder Simulator</button>
+          <button class="btn btn-secondary" data-go="ladder-sim">Simulator (11 Skenario)</button>
+          <button class="btn btn-secondary" data-go="wiring">Lab Wiring</button>
           <button class="btn btn-secondary" data-go="plant-sim">HMI Process Plant</button>
-          <button class="btn btn-secondary" data-go="ladder-editor">Gambar Ladder Sendiri</button>
+          <button class="btn btn-secondary" data-go="exam">Ujian &amp; Buku Saku</button>
         </div>
       </div>
       <div class="hero-stats">
@@ -230,7 +232,7 @@ function renderHome() {
           <div class="stat-label">Merek PLC</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num">37</div>
+          <div class="stat-num">${GLOSSARY_TERMS.length}</div>
           <div class="stat-label">Istilah Lapangan</div>
         </div>
       </div>
@@ -933,6 +935,9 @@ function renderCurrentView() {
       break;
     case 'glossary':
       renderGlossary();
+      break;
+    case 'exam':
+      mountExamCheatSheet(mainContent, appState.progress.vendor, (modId) => navigate('curriculum', { moduleId: modId }));
       break;
     default:
       renderHome();
