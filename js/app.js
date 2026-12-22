@@ -10,6 +10,7 @@ import { mountLadderSim, stopLadderSim, setLadderSimScenario } from './ladder-si
 import { mountPlantSim, stopPlantSim } from './plant-sim.js';
 import { mountAnalogPid } from './analog-pid.js';
 import { mountCommsLab } from './comms-lab.js';
+import { mountWiringLab } from './wiring-lab.js';
 import { mountLadderEditor, stopLadderEditor } from './ladder-editor.js';
 import { renderModuleVisual } from './module-visuals.js';
 import { OFFICIAL_REFERENCES, GLOSSARY_TERMS, getReferencesByIds } from './references-data.js';
@@ -917,6 +918,9 @@ function renderCurrentView() {
       break;
     case 'analog-pid':
       mountAnalogPid(mainContent, appState.progress.vendor);
+      break;
+    case 'wiring':
+      mountWiringLab(mainContent, appState.progress.vendor);
       break;
     case 'comms':
       mountCommsLab(mainContent, appState.progress.vendor);

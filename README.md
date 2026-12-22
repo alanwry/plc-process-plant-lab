@@ -35,3 +35,4 @@ python3 -m http.server 8080
 ```
 
 Buka `http://localhost:8080` di browser.
+- **Lab Wiring Ladder ↔ Kabel**: hubungan simbol ladder dengan wiring fisik (NO/NC, E-Stop, Overload, PNP/NPN, kontaktor, panel Start-Stop).
