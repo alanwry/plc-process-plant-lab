@@ -1,5 +1,5 @@
 /**
- * Sumber Referensi Teknis Resmi & Glosarium Istilah Industri
+ * Sumber Referensi Teknis Resmi & Glosarium Lengkap Istilah Lapangan ↔ Bahasa Awam
  * Seluruh tautan mengarah ke dokumentasi resmi vendor/organisasi standar industri.
  */
 
@@ -95,24 +95,50 @@ export const OFFICIAL_REFERENCES = [
 ];
 
 export const GLOSSARY_TERMS = [
-  { term: 'Latching / SET-RST', plain: 'Rangkaian pengunci', desc: 'Menahan sinyal output tetap ON walaupun tombol pemicu sudah dilepas, sampai ada perintah reset (RST) untuk mematikannya.' },
-  { term: 'Seal-In (Self-Holding)', plain: 'Pengunci otomatis dengan kontak output', desc: 'Teknik paralel kontak NO milik output itu sendiri dengan tombol Start agar motor tetap menyala saat tombol Start dilepas.' },
-  { term: 'Momentary Switch', plain: 'Tombol tekan balik otomatis', desc: 'Tombol yang hanya aktif selama ditekan jari dan langsung kembali ke posisi semula saat dilepas.' },
-  { term: 'Normally Open (NO)', plain: 'Kontak normal terbuka', desc: 'Dalam kondisi tidak aktif, aliran arus terputus. Arus mengalir saat kondisinya bernilai TRUE (1).' },
-  { term: 'Normally Closed (NC)', plain: 'Kontak normal tertutup', desc: 'Dalam kondisi tidak aktif, aliran arus tersambung. Arus terputus saat kondisinya bernilai TRUE (1).' },
-  { term: 'Permissive', plain: 'Syarat izin sebelum start', desc: 'Kondisi yang wajib terpenuhi sebelum mesin boleh dinyalakan (mis. katup pembuangan sudah terbuka).' },
-  { term: 'Interlock', plain: 'Pengaman otomatis (mematikan saat bahaya)', desc: 'Syarat keselamatan yang langsung menghentikan mesin jika terjadi kondisi tidak aman saat start maupun sedang jalan.' },
-  { term: 'Fail-Safe', plain: 'Gagal dalam kondisi aman', desc: 'Prinsip desain agar bila kabel putus atau daya hilang, sistem otomatis berhenti ke kondisi paling aman (contoh: E-Stop di-wiring NC).' },
-  { term: 'Dry-Run', plain: 'Pompa berputar tanpa cairan', desc: 'Kondisi berbahaya saat pompa slurry menyala padahal tangki kosong sehingga merusak seal dan impeller.' },
-  { term: 'Wire Break', plain: 'Kabel sensor putus', desc: 'Terputusnya jalur kabel sinyal sensor 4–20 mA yang menyebabkan arus terbaca 0 mA (< 3.6 mA).' },
-  { term: 'Hysteresis / Deadband', plain: 'Jeda batas atas–bawah', desc: 'Selisih antara titik ON dan OFF (mis. alarm ON di 90%, OFF di 80%) supaya output tidak berkedip cepat.' },
-  { term: 'Chattering', plain: 'Kedip ON-OFF berulang cepat', desc: 'Masalah relay/alarm menyala dan mati terus-menerus karena tidak ada hysteresis pada sinyal ber-noise.' },
-  { term: 'Overshoot', plain: 'Melewati target', desc: 'Respon kontrol yang sempat naik terlalu tinggi melampaui Setpoint sebelum akhirnya turun dan stabil.' },
-  { term: 'Steady-State Error', plain: 'Selisih menetap dari target', desc: 'Sisa perbedaan antara nilai aktual (PV) dan target (SP) ketika sistem sudah stabil (umum terjadi bila Ki = 0).' },
-  { term: 'Purge Delay', plain: 'Jeda pengosongan material', desc: 'Waktu tunggu saat shutdown konveyor agar sisa bijih di konveyor hilir habis sebelum konveyor tersebut dimatikan.' },
-  { term: 'Double Coil Syndrome', plain: 'Alamat output ditulis dua kali', desc: 'Bug umum pemula saat 1 alamat output dipakai di dua rung berbeda; rung bawah akan selalu menimpa hasil rung atas.' },
-  { term: 'Scan Cycle', plain: 'Siklus pembacaan PLC', desc: 'Urutan kerja berulang PLC: baca semua input → eksekusi program dari atas ke bawah → perbarui semua output.' },
-  { term: 'Totalizer', plain: 'Penghitung akumulasi total', desc: 'Variabel yang terus menjumlahkan laju aliran (mis. m³/jam) dari waktu ke waktu untuk mendapat total volume produksi.' },
+  // Panel & Listrik
+  { category: 'Panel & Listrik', term: 'Dry Contact (Volt-Free)', plain: 'Kontak kering / sakelar bebas tegangan', desc: 'Kontak relay atau sakelar murni yang tidak membawa sumber listrik sendiri; tegangan 24 VDC berasal dari panel PLC penerima.' },
+  { category: 'Panel & Listrik', term: 'Wet Contact', plain: 'Kontak basah / kabel sudah bertegangan', desc: 'Sinyal kabel yang datang ke panel dengan membawa tegangan listrik langsung dari panel pengirim.' },
+  { category: 'Panel & Listrik', term: 'PNP (Sourcing)', plain: 'Sensor pengirim sinyal positif (+24V)', desc: 'Saat mendeteksi objek, kabel output sensor mengeluarkan +24 VDC ke input PLC (terminal COM kartu DI dihubungkan ke 0V).' },
+  { category: 'Panel & Listrik', term: 'NPN (Sinking)', plain: 'Sensor penarik sinyal ke negatif (0V)', desc: 'Saat aktif, kabel output sensor menyambungkan input PLC ke 0V/GND (terminal COM kartu DI dihubungkan ke +24V).' },
+  { category: 'Panel & Listrik', term: 'Interposing Relay', plain: 'Relay perantara pelindung kartu PLC', desc: 'Relay kecil di dalam panel untuk mengisolasi output PLC (arus kecil 24 VDC) sebelum menggerakkan kontaktor besar atau beban 220 VAC.' },
+  { category: 'Panel & Listrik', term: 'MCC (Motor Control Center)', plain: 'Ruang panel daya motor listrik pabrik', desc: 'Ruangan khusus berisi deretan lemari breaker, kontaktor, overload relay, dan VFD penggerak seluruh motor pabrik.' },
+  { category: 'Panel & Listrik', term: 'VFD / VSD (Inverter)', plain: 'Pengatur kecepatan putaran motor', desc: 'Variable Frequency Drive: perangkat daya pengubah frekuensi listrik (0–50/60 Hz) agar kecepatan pompa atau konveyor bisa diatur halus.' },
+  { category: 'Panel & Listrik', term: 'Live Zero (4–20 mA)', plain: 'Titik nol aktif di 4 mA (bukan 0 mA)', desc: 'Desain sinyal instrumen di mana kondisi 0% tetap berarus 4 mA, sehingga arus 0 mA langsung dikenali sebagai kabel putus.' },
+
+  // Logika PLC
+  { category: 'Logika PLC', term: 'Scan Cycle (Scan Time)', plain: 'Satu putaran baca–pikir–tulis CPU', desc: 'Urutan kerja berulang PLC setiap beberapa milidetik: baca input → evaluasi program kiri-ke-kanan atas-ke-bawah → update output.' },
+  { category: 'Logika PLC', term: 'Normally Open (NO / XIC)', plain: 'Kontak lanjut jika bit bernilai 1', desc: 'Simbol | | di Ladder: meneruskan aliran daya ketika bit memorinya bernilai 1 (TRUE).' },
+  { category: 'Logika PLC', term: 'Normally Closed (NC / XIO)', plain: 'Kontak lanjut jika bit bernilai 0', desc: 'Simbol |/| di Ladder: meneruskan aliran daya saat bit memorinya 0, dan memutus aliran saat bit berubah jadi 1.' },
+  { category: 'Logika PLC', term: 'Momentary Pushbutton', plain: 'Tombol tekan balik pegas', desc: 'Tombol panel yang hanya aktif selama ditekan jari dan kembali ke posisi awal begitu dilepas.' },
+  { category: 'Logika PLC', term: 'Seal-In (Self-Holding)', plain: 'Pengunci otomatis dengan kontak output', desc: 'Cabang paralel kontak NO milik output motor di bawah tombol Start agar motor tetap jalan setelah tombol Start dilepas.' },
+  { category: 'Logika PLC', term: 'Latching (SET / RST)', plain: 'Rangkaian pengunci & pembuka kunci', desc: 'SET mengunci bit tetap ON walaupun pemicunya hilang; RST mengembalikannya ke OFF saat kondisi reset terpenuhi.' },
+  { category: 'Logika PLC', term: 'Rising Edge |P| (One-Shot / ONS)', plain: 'Pulsa 1 siklus saat transisi 0 → 1', desc: 'Hanya aktif selama 1 kali putaran scan tepat saat sinyal berubah dari OFF ke ON; wajib untuk penjumlahan dan pemicu tunggal.' },
+  { category: 'Logika PLC', term: 'Retentive Memory', plain: 'Memori tahan mati listrik', desc: 'Register/bit yang tetap menyimpan nilai terakhirnya walaupun listrik PLC dimatikan.' },
+  { category: 'Logika PLC', term: 'Integer Overflow', plain: 'Angka meluap melebihi batas tipe data', desc: 'Bug ketika nilai variabel INT 16-bit melewati +32.767 lalu berubah mendadak menjadi negatif -32.768. Cegah dengan tipe DINT/REAL.' },
+  { category: 'Logika PLC', term: 'Double Coil Syndrome', plain: 'Alamat koil biasa ditulis dua kali', desc: 'Kesalahan menaruh dua koil ( ) beralamat sama di rung berbeda; rung paling bawah selalu menimpa hasil rung di atasnya.' },
+
+  // Kontrol Proses
+  { category: 'Kontrol Proses', term: 'Permissive', plain: 'Syarat izin sebelum mesin boleh start', desc: 'Daftar syarat aman yang harus hijau sebelum peralatan diizinkan menyala (mis. oli pelumas siap & valve buka).' },
+  { category: 'Kontrol Proses', term: 'Interlock / Trip', plain: 'Pengaman pemutus otomatis saat bahaya', desc: 'Kondisi proteksi yang langsung mematikan mesin seketika saat terjadi gangguan (E-Stop, Overload, Chute Plug, Level LL).' },
+  { category: 'Kontrol Proses', term: 'Fail-Safe', plain: 'Gagal dalam keadaan paling aman', desc: 'Prinsip desain agar bila kabel putus atau sumber listrik hilang, peralatan otomatis berhenti ke posisi aman.' },
+  { category: 'Kontrol Proses', term: 'Dry-Run Protection', plain: 'Proteksi pompa berputar tanpa cairan', desc: 'Interlock Level Low-Low (LL) yang mematikan pompa slurry sebelum tangki habis kering agar seal & impeller tidak hancur.' },
+  { category: 'Kontrol Proses', term: 'Wire Break (NAMUR NE43)', plain: 'Deteksi kabel sensor analog putus', desc: 'Kondisi arus sensor jatuh di bawah 3.6 mA yang menandakan putus kabel atau kegagalan transmitter.' },
+  { category: 'Kontrol Proses', term: 'Hysteresis / Deadband', plain: 'Jarak jeda batas nyala dan batas mati', desc: 'Selisih ambang ON dan OFF (mis. alarm ON di 90%, baru OFF di 80%) untuk mencegah kontak berkedip liar (chattering).' },
+  { category: 'Kontrol Proses', term: 'Chattering', plain: 'Kontak/alarm berkedip ON-OFF cepat', desc: 'Gejala relay menyala-mati beruntun akibat gelombang sinyal analog di sekitar titik batas tanpa hysteresis.' },
+  { category: 'Kontrol Proses', term: 'PV, SP & CV (PID)', plain: 'Nilai Aktual, Target & Bukaan Output', desc: 'Process Variable (bacaan sensor), Setpoint (target operator), dan Control Variable (perintah 0–100% ke valve/VFD).' },
+  { category: 'Kontrol Proses', term: 'Overshoot & Steady-State Error', plain: 'Kelewat target & Selisih akhir menetap', desc: 'Overshoot = respon melampaui target; Steady-State Error = sisa selisih yang tidak hilang jika parameter Integral (Ki) bernilai 0.' },
+  { category: 'Kontrol Proses', term: 'Bumpless Transfer', plain: 'Pindah Manual ↔ Auto tanpa hentakan', desc: 'Menyelaraskan nilai internal PID dengan posisi valve manual saat ini agar valve tidak melonjak kaget ketika di-AUTO-kan.' },
+  { category: 'Kontrol Proses', term: 'Purge Delay', plain: 'Waktu pengosongan sisa bijih di belt', desc: 'Jeda waktu membiarkan konveyor hilir tetap jalan sebentar setelah konveyor hulu berhenti agar tidak ada sisa material tertinggal.' },
+  { category: 'Kontrol Proses', term: 'Totalizer', plain: 'Penghitung akumulasi total volume/tonase', desc: 'Penjumlahan laju aliran tiap detik untuk mencatat total produksi harian atau per shift.' },
+
+  // Operasi Lapangan
+  { category: 'Operasi Lapangan', term: 'CCR vs LCS', plain: 'Ruang Kontrol Pusat vs Panel Tombol Lokal', desc: 'CCR (Central Control Room) = ruang operator layar SCADA; LCS (Local Control Station) = kotak tombol Start/Stop & selector di samping motor.' },
+  { category: 'Operasi Lapangan', term: 'Run Feedback & Fail-to-Start', plain: 'Konfirmasi jalan & Alarm gagal start', desc: 'Jika PLC memberi perintah Run tetapi kontak bantu kontaktor MCC tidak memberi kabar balik dalam ~3 detik, muncul alarm Fail-to-Start.' },
+  { category: 'Operasi Lapangan', term: 'Duty / Standby (Lead / Lag)', plain: 'Pompa Utama / Pompa Cadangan Siaga', desc: 'Konfigurasi dua pompa di mana pompa Standby langsung menyala otomatis mengambil alih tugas saat pompa Duty mengalami trip.' },
+  { category: 'Operasi Lapangan', term: 'Force I/O', plain: 'Kunci paksa nilai input/output di CPU', desc: 'Fitur debugging darurat untuk memaksa bit bernilai 1 atau 0. Wajib dicatat di buku log shift dan dicabut setelah perbaikan selesai.' },
+  { category: 'Operasi Lapangan', term: 'Loop Check (FAT / SAT)', plain: 'Uji kesesuaian kabel ujung-ke-ujung', desc: 'Pengujian satu per satu titik sensor lapangan sampai tampil benar di layar SCADA sebelum pabrik dijalankan (commissioning).' },
+  { category: 'Operasi Lapangan', term: 'Heartbeat / Comm Watchdog', plain: 'Pulsa pengawas kesehatan jaringan', desc: 'Angka/bit yang terus berdenyut antar PLC dan perangkat jaringan untuk mendeteksi seketika jika kabel Ethernet/Modbus terputus.' },
+  { category: 'Operasi Lapangan', term: 'LOTO (Lockout–Tagout)', plain: 'Gembok & label isolasi sumber energi', desc: 'SOP keselamatan mutlak menggembok breaker daya fisik di MCC sebelum personel menyentuh mesin—tidak boleh hanya mengandalkan stop dari PLC.' },
 ];
 
 export function getReferencesByIds(ids = []) {

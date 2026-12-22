@@ -1,30 +1,37 @@
 # PLC Process Plant Lab
 
-Platform web interaktif berbahasa Indonesia untuk belajar pemrograman **PLC dari Basic sampai Menengah** dengan studi kasus **Process Plant pertambangan** (konveyor, *sump tank*, pompa *slurry duty/standby*, *interlock*, alarm, scaling **4–20 mA**, dan tuning **PID**).
+Workbench web interaktif berbahasa Indonesia untuk belajar pemrograman **PLC dari Nol (hal terkecil di panel) sampai Menengah (siap kerja di lapangan)** dengan studi kasus **Process Plant pertambangan** (*crushing*, *conveyor*, *sump tank*, pompa *slurry duty/standby*, *interlock* MCC/CCR, scaling **4–20 mA**, tuning **PID**, komunikasi industri, dan prosedur keselamatan **LOTO**).
+
+Live Web (GitHub Pages): **https://alanwry.github.io/plc-process-plant-lab/**
 
 ## Fitur Utama
 
-- **Multi-PLC Addressing Switcher** — Pilih platform PLC di pojok kanan atas dan seluruh alamat Ladder Diagram, Structured Text, FBD, serta tabel I/O otomatis menyesuaikan:
-  - **Mitsubishi MELSEC** (`X0`, `Y0`, `M0`, `T0`, `C0`, `D100`)
-  - **Siemens SIMATIC** (`I0.0`, `Q0.0`, `M0.0`, `TON_1`, `IW64`)
+- **Multi-PLC Addressing Switcher (`Alt + 1..5`)** — Pilih merek PLC di kanan atas, maka seluruh diagram Ladder, Structured Text, FBD, serta Watch Table I/O otomatis berubah mengikuti standar:
+  - **Mitsubishi MELSEC** (`X0`, `Y0`, `M0`, `T0`, `C0`, `D100` — oktal X/Y)
+  - **Siemens SIMATIC** (`I0.0`, `Q0.0`, `M0.0`, `TON_1`, `IW64` — `0..27648`)
   - **Omron SYSMAC** (`0.00`, `100.00`, `W0.00`, `TIM000`, `D100`)
-  - **Schneider Modicon** (`%I0.0`, `%Q0.0`, `%M0`, `%TM0`, `%IW1.0`)
-  - **Allen-Bradley Logix** (`Local:1:I.Data.0`, `Local:2:O.Data.0`, tag-based)
-- **Kurikulum 8 Modul (Basic → Menengah)** — Dilengkapi ilustrasi visual SVG tiap modul, bahasa umum pendamping istilah teknis, tab **LD / ST / FBD**, kuis, tautan referensi resmi, dan pelacakan progres (`localStorage`).
-- **Ladder Logic Simulator + Sandbox** — Simulasi *real-time* untuk rangkaian DOL *seal-in*, Timer *On-Delay* (`TON`), Pompa *Duty/Standby*, *Conveyor Interlock*, serta sandbox logika AND/OR (NO/NC).
-- **Editor Ladder Diagram Manual** — Rakit sendiri hingga 8 rung PLC (NO/NC, branch paralel/OR *seal-in*, `COIL`, `SET`/`RST`, `TON`), uji *live* dengan sakelar input virtual, deteksi otomatis *Double Coil*, ekspor JSON, dan terjemahan otomatis ke **Structured Text (ST)**.
-- **Simulasi Mini Process Plant** — Visualisasi interaktif `Hopper/Crusher → CV-101 → Sump Tank TK-201 → PP-201/PP-202 → FV-201` dengan simulasi gangguan (*Overload*, *Wire Break 0 mA*, *E-Stop*) dan tabel I/O *live*.
-- **Lab 4–20 mA & PID Tuner** — Konversi `mA ↔ Raw PLC ↔ Engineering Unit` + diagnostik NAMUR NE43 + grafik respon PID interaktif (`Kp`, `Ki`, `Kd`).
-- **Komunikasi Industri & Jaringan Plant** — Materi & referensi **TCP/IP**, **Modbus TCP/RTU**, **PROFINET**, **EtherNet/IP**, **OPC UA**, **HART**, dan **CC-Link**, lengkap dengan *Modbus TCP Frame Explorer* dan *Cek Subnet IP (Laptop ↔ PLC)*.
-- **Tantangan Debugging ("Cari Bug-nya!")** — 5 studi kasus *troubleshooting* lapangan nyata.
-- **Referensi Multi-PLC & Glosarium/Sumber Resmi** — Tabel perbandingan 5 merek PLC, glosarium istilah teknis ↔ bahasa umum (dapat dicari), serta tautan dokumentasi resmi (PLCopen, Siemens, Mitsubishi, Omron, Schneider, Rockwell, Modbus, PROFINET, ODVA, OPC Foundation, NAMUR NE43).
+  - **Schneider Modicon** (`%I0.0`, `%Q0.0`, `%M0`, `%TM0`, `%IW1.0` — `0..10000`)
+  - **Allen-Bradley Logix** (`Local:1:I.Data.0`, `Local:2:O.Data.0`, Tag-Based — `4000..20000`)
+- **Kurikulum 15 Modul Bertahap (Fondasi Nol → Basic → Menengah)**:
+  - *Tahap 1 (Fondasi Nol)*: Anatomi fisik panel & *Scan Cycle*, listrik 24 VDC / *Dry vs Wet Contact* / sensor *PNP vs NPN*, sistem bilangan Biner/Oktal/Hex & tipe data (`BOOL`, `INT`, `DINT`, `REAL`), serta 4 sinyal pabrik (`DI/DO/AI/AO`) & kode P&ID (`LT`, `PT`, `FV`, `ZSO`).
+  - *Tahap 2 (Pemrograman Dasar)*: Cara membaca kontak `NO`/`NC` & logika `AND/OR/NOT`, tombol *Momentary* & *Seal-In* + *Fail-Safe E-Stop*, *Latching* (`SET`/`RST`) & *Double Coil*, Timer (`TON`/`TOF`) & *Rising Edge / One-Shot* (`|P|`), Counter (`CTU`) + `MOV` + Komparator, serta arsitektur standar motor pabrik (`Local/Remote`, `Manual/Auto`, `Permissive`, `Interlock`, `Run Feedback / Fail-to-Start`).
+  - *Tahap 3 (Kontrol Proses Menengah)*: Bahasa IEC 61131-3 (`LD/ST/FBD`), *Totalizer* & *Hysteresis*, *State Machine* urutan konveyor seri & *Duty/Standby*, scaling analog 4–20 mA + filter + NAMUR NE43, kontrol *PID* + *Direct/Reverse Acting* + *Bumpless Transfer*, serta jaringan komunikasi industri & etika *Commissioning / LOTO*.
+  - Setiap modul dilengkapi **kartu padanan Istilah Kerja Profesional ↔ Bahasa Awam**, **Ilustrasi Visual SVG**, perbandingan **LD / ST / FBD** dengan tombol *Salin Kode*, tombol **Praktikkan di Simulator**, tautan manual resmi, dan kuis interaktif.
+- **Ladder Logic Simulator + Logic Analyzer**:
+  - Mode CPU (`RUN`, `STOP`, `+1 Scan`), kecepatan scan (`Normal 100ms` / `Lambat 600ms`), pilihan sakelar **Klik Kunci** vs **Tekan-Lepas Pegas (Momentary PB)**, fitur **Force I/O (`FRC`)**, grafik gelombang waktu (*Logic Analyzer*), 6 rangkaian standar pabrik, serta *Sandbox* cepat.
+- **Editor Ladder Diagram Manual + Misi Otomatis**:
+  - Rakit hingga 8 rung (`NO`, `NC`, `POS |P|`, branch paralel `OR`, `COIL`, `SET`, `RST`, `TON`, `TOF`, `CTU`), geser urutan rung (`↑`/`↓`), duplikat, impor/ekspor JSON, deteksi *Double Coil*, konversi otomatis ke **Structured Text**, dan **3 Misi Latihan** dengan penilai otomatis!
+- **Simulasi HMI Process Plant (CCR)**:
+  - Operasi `AUTO` / `MANUAL` (*Bumpless Transfer*) dengan *Operator Faceplate*, pertukaran pompa `Duty / Standby`, *Live Strip-Chart Trend Recorder* (`PV`, `SP`, `CV`), *Flow Totalizer*, 4 simulasi gangguan lapangan (*Overload*, *Chute Plugged*, *Wire Break 0 mA*, *E-Stop*), tombol `ACK Alarm`, dan *Log Kejadian SCADA (SOE)*.
+- **Lab 4–20 mA, Loop Check & PID Tuner**:
+  - Kalkulator arus mA ↔ tegangan shunt `250 Ω` ↔ Raw PLC ↔ nilai HMI, skema SVG **2-Wire Loop-Powered vs 4-Wire**, tabel kalibrasi **5-Titik Loop Check**, serta simulator PID dengan kurva ganda (`PV` & `CV`) dan preset karakter tuning.
+- **Lab Komunikasi Industri, 7 Kasus Debugging & 37 Glosarium Lapangan**:
+  - Peta protokol (**TCP/IP, Modbus TCP/RTU, PROFINET, EtherNet/IP, OPC UA, HART, CC-Link**), *Modbus TCP Frame Explorer*, *Cek Subnet IP*, 7 tantangan *troubleshooting* nyata, dan kamus istilah lapangan dengan filter kategori.
 
 ## Menjalankan Secara Lokal
-
-Karena aplikasi ini dibuat dengan HTML, CSS, dan JavaScript ES Modules tanpa proses *build*, cukup jalankan server statis sederhana:
 
 ```bash
 python3 -m http.server 8080
 ```
 
-Lalu buka `http://localhost:8080` di browser.
+Buka `http://localhost:8080` di browser.

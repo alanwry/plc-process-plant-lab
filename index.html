@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PLC Process Plant Lab — Belajar PLC Basic sampai Menengah</title>
-  <meta name="description" content="Platform interaktif berbahasa Indonesia untuk belajar pemrograman PLC (Ladder Diagram, Structured Text, FBD), simulasi process plant pertambangan, 4-20 mA scaling, PID tuner, dan troubleshooting dengan dukungan alamat Siemens, Mitsubishi, Omron, Schneider, dan Allen-Bradley." />
+  <title>PLC Process Plant Lab — Belajar PLC dari Nol sampai Menengah</title>
+  <meta name="description" content="Workbench interaktif berbahasa Indonesia untuk belajar PLC dari dasar paling kecil hingga menengah: fisik panel, wiring PNP/NPN, tipe data, Ladder Diagram, Structured Text, FBD, simulasi process plant pertambangan, 4-20 mA scaling, PID tuner, komunikasi industri, dan troubleshooting multi-PLC (Mitsubishi, Siemens, Omron, Schneider, Allen-Bradley)." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230c5d8d'/%3E%3Cpath d='M7 7v18M25 7v18M7 13h6M13 10v6M17 10v6M17 13h8M7 21h12' stroke='%23fff' stroke-width='2.2' fill='none'/%3E%3Ccircle cx='21' cy='21' r='2.3' fill='none' stroke='%23fff' stroke-width='2'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -23,7 +23,7 @@
             <line x1="3" y1="18" x2="21" y2="18" />
           </svg>
         </button>
-        <div class="brand">
+        <div class="brand" id="brandHomeTrigger" role="button" tabindex="0" title="Kembali ke Beranda">
           <div class="brand-mark" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
               <path d="M4 4v16" />
@@ -38,14 +38,14 @@
           </div>
           <div class="brand-text">
             <span class="brand-title">PLC Process Plant Lab</span>
-            <span class="brand-sub">Belajar Basic → Menengah · ID</span>
+            <span class="brand-sub">Dari Nol → Siap Kerja Lapangan · Multi-PLC</span>
           </div>
         </div>
       </div>
 
       <div class="topbar-right">
-        <div class="vendor-control">
-          <label for="vendorSelect" class="vendor-label">Platform PLC:</label>
+        <div class="vendor-control" title="Mengubah seluruh alamat I/O, register, dan contoh kode secara instan">
+          <label for="vendorSelect" class="vendor-label">Merek PLC:</label>
           <select id="vendorSelect" class="vendor-select" aria-label="Pilih merek PLC">
             <option value="mitsubishi">Mitsubishi (X / Y / M)</option>
             <option value="siemens">Siemens (I / Q / M)</option>
@@ -54,10 +54,20 @@
             <option value="allen_bradley">Allen-Bradley (Tag / Local:I/O)</option>
           </select>
         </div>
-        <div class="progress-chip" id="progressChip" title="Progres modul selesai">
-          <span class="progress-chip-label">Progres</span>
-          <span class="progress-chip-value" id="globalProgressText">0/8</span>
-        </div>
+
+        <button class="progress-chip" id="progressChip" type="button" title="Klik untuk melanjutkan kurikulum belajar">
+          <div class="progress-chip-top">
+            <span class="progress-chip-label">Progres</span>
+            <span class="progress-chip-value" id="globalProgressText">0/15</span>
+          </div>
+          <div class="progress-mini-track" aria-hidden="true">
+            <div class="progress-mini-fill" id="globalProgressBar" style="width:0%"></div>
+          </div>
+        </button>
+
+        <button class="icon-btn shortcut-btn" id="shortcutHelpBtn" type="button" title="Pintasan Keyboard (?)" aria-label="Pintasan Keyboard">
+          <span class="mono" style="font-size:12px;font-weight:700;">?</span>
+        </button>
       </div>
     </header>
 
@@ -73,17 +83,17 @@
           <div class="nav-section-title">Mulai</div>
           <button class="nav-item active" data-view="home" id="nav-home">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
-            <span>Beranda &amp; Roadmap</span>
+            <span>Beranda &amp; Peta Belajar</span>
           </button>
 
-          <div class="nav-section-title">Track 1 · Pemrograman</div>
+          <div class="nav-section-title">Track 1 · Belajar dari Nol</div>
           <button class="nav-item" data-view="curriculum" id="nav-curriculum">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-            <span>Materi LD / ST / FBD</span>
-            <span class="nav-badge" id="navCurriculumBadge">0/8</span>
+            <span>Modul Belajar Lengkap</span>
+            <span class="nav-badge" id="navCurriculumBadge">0/15</span>
           </button>
 
-          <div class="nav-section-title">Track 2 · Simulator</div>
+          <div class="nav-section-title">Track 2 · Lab &amp; Simulasi</div>
           <button class="nav-item" data-view="ladder-sim" id="nav-ladder-sim">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v16M20 4v16M4 10h6M14 10h6M10 7v6M14 7v6M4 16h16"/></svg>
             <span>Ladder Logic Simulator</span>
@@ -101,7 +111,7 @@
             <span>Lab 4–20 mA &amp; PID</span>
           </button>
 
-          <div class="nav-section-title">Track 3 · Lapangan</div>
+          <div class="nav-section-title">Track 3 · Praktik Lapangan</div>
           <button class="nav-item" data-view="comms" id="nav-comms">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="19" r="2.5"/><circle cx="19" cy="19" r="2.5"/><line x1="10.7" y1="7.2" x2="6.3" y2="16.8"/><line x1="13.3" y1="7.2" x2="17.7" y2="16.8"/><line x1="7.5" y1="19" x2="16.5" y2="19"/></svg>
             <span>Komunikasi Industri</span>
@@ -109,23 +119,23 @@
           <button class="nav-item" data-view="debug" id="nav-debug">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
             <span>Tantangan Debugging</span>
-            <span class="nav-badge" id="navDebugBadge">0/5</span>
+            <span class="nav-badge" id="navDebugBadge">0/7</span>
           </button>
           <button class="nav-item" data-view="reference" id="nav-reference">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="9" x2="9" y2="21"/></svg>
-            <span>Referensi Multi-PLC</span>
+            <span>Tabel Multi-PLC</span>
           </button>
           <button class="nav-item" data-view="glossary" id="nav-glossary">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="7" x2="16" y2="7"/><line x1="9" y1="11" x2="14" y2="11"/></svg>
-            <span>Glosarium &amp; Sumber</span>
+            <span>Glosarium &amp; Referensi</span>
           </button>
         </nav>
 
         <div class="sidebar-footer">
           <div class="sidebar-note">
-            Semua alamat ladder, contoh kode, dan tabel I/O otomatis mengikuti <strong>Platform PLC</strong> yang dipilih di atas.
+            Alamat I/O, tipe timer, dan rentang analog otomatis mengikuti <strong>Merek PLC</strong> aktif. Tekan <kbd>?</kbd> untuk bantuan pintasan.
           </div>
-          <button class="btn-ghost-sm" id="resetProgressBtn">Reset Progres Belajar</button>
+          <button class="btn-ghost-sm" id="resetProgressBtn" type="button">Reset Progres Belajar</button>
         </div>
       </aside>
 
@@ -135,6 +145,25 @@
       <main class="main-content" id="mainContent" tabindex="-1">
         <!-- Rendered dynamically by JS -->
       </main>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div class="modal-backdrop" id="shortcutModal" hidden>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="shortcutModalTitle">
+      <div class="surface-header" style="margin-bottom:10px;">
+        <h3 id="shortcutModalTitle" style="font-size:16px;">Pintasan Cepat Workbench</h3>
+        <button class="icon-btn" id="closeShortcutModal" type="button" aria-label="Tutup">✕</button>
+      </div>
+      <div class="shortcut-list">
+        <div class="shortcut-row"><span>Ganti Merek PLC Cepat</span><span><kbd>Alt</kbd> + <kbd>1</kbd>…<kbd>5</kbd></span></div>
+        <div class="shortcut-row"><span>Modul Sebelumnya / Berikutnya</span><span><kbd>[</kbd> atau <kbd>]</kbd></span></div>
+        <div class="shortcut-row"><span>Buka Bantuan Pintasan</span><span><kbd>?</kbd></span></div>
+        <div class="shortcut-row"><span>Tutup Dialog</span><span><kbd>Esc</kbd></span></div>
+      </div>
     </div>
   </div>
 
