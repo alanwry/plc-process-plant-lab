@@ -1322,5 +1322,145 @@ END_IF;`,
       explanation: 'Aturan emas engineer lapangan: saat inspeksi/troubleshooting di plant yang sedang beroperasi, selalu lakukan Go Online / Upload terlebih dahulu. Jangan pernah melakukan Full Download tanpa izin Change Management dan jadwal shutdown!',
     },
   },
+
+  {
+    id: 'd1',
+    stage: 'Menengah',
+    level: 'Menengah · DCS',
+    duration: '18 mnt',
+    title: 'Arsitektur DCS Process Plant (ABB 800xA, Yokogawa CENTUM VP & PlantPAx)',
+    summary: 'Memahami struktur resmi Distributed Control System (DCS): Controller redundan, Operator/Engineering Station, jaringan kontrol redundan, serta blok fungsi standar (PVI/PID/ST16, Control Module, dan P_Motor/P_PIDE).',
+    vocab: [
+      { term: 'FCS / AC 800M (Controller DCS)', plain: 'Otak kontroler DCS yang terdistribusi & redundan', desc: 'Di Yokogawa CENTUM VP disebut FCS (Field Control Station), di ABB 800xA disebut AC 800M, dan di Rockwell PlantPAx memakai ControlLogix — umumnya dipasang berpasangan (Dual Redundant CPU + Dual PSU) agar plant tidak mati bila satu CPU rusak.' },
+      { term: 'HIS / Operator Workplace', plain: 'Komputer layar kendali operator di CCR', desc: 'Human Interface Station (Yokogawa) / 800xA Operator Workplace (ABB) / FactoryTalk View SE (PlantPAx): layar tempat operator memantau grafik proses, faceplate, tren, dan alarm.' },
+      { term: 'Faceplate & Standard Function Block', plain: 'Panel kendali seragam per alat & blok logika baku', desc: 'Dalam DCS, setiap pompa/valve/PID dibuat dari blok standar (mis. PVI/PID/MLD/ST16 di CENTUM VP, Control Module di ABB 800xA, atau P_Motor/P_VSD/P_PIDE di PlantPAx) yang otomatis terhubung ke faceplate operator yang konsisten.' },
+      { term: 'Redundancy (Hot Standby)', plain: 'Cadangan aktif otomatis tanpa jeda', desc: 'Arsitektur ganda pada CPU, power supply, dan jaringan kontrol (mis. Vnet/IP dual bus atau Ring DLR/RNRP) sehingga kegagalan 1 komponen langsung dialihkan ke cadangan tanpa mematikan produksi.' },
+    ],
+    visualCaption: 'Arsitektur tipikal DCS Process Plant dengan redundansi penuh: Operator Station (HIS/Workplace) ↔ Jaringan Kontrol Redundan ↔ Controller Dual CPU ↔ Remote I/O.',
+    trySim: { view: 'plant-sim', label: 'Coba Operasi Faceplate & Trend di Simulasi Plant' },
+    bodyHtml: `
+      <p>Pada <em>process plant</em> pertambangan yang beroperasi terus-menerus 24 jam sehari, <strong>DCS (Distributed Control System)</strong> dirancang untuk ketersediaan sangat tinggi (<em>high availability</em>) dan pengelolaan ribuan loop kontrol analog/PID secara terpadu. Berbeda dengan PLC berdiri sendiri yang HMI-nya sering dibuat terpisah, pada DCS database tag, logika kontrol, faceplate HMI, alarm, dan historian menyatu dalam satu ekosistem.</p>
+      <h3>Pemetaan Istilah &amp; Blok Resmi pada 3 Platform DCS Utama</h3>
+      <div class="table-wrap" style="margin:12px 0;">
+        <table class="data-table">
+          <thead><tr><th>Komponen DCS</th><th>Yokogawa CENTUM VP<br/><span style="font-weight:400;font-size:11px;">(GS 33J15C10-01EN)</span></th><th>ABB System 800xA<br/><span style="font-weight:400;font-size:11px;">(3BSE035980)</span></th><th>Rockwell PlantPAx<br/><span style="font-weight:400;font-size:11px;">(SYSLIB-RM006 / RM045)</span></th></tr></thead>
+          <tbody>
+            <tr><td><strong>Controller</strong></td><td>FCS (Field Control Station, mis. AFV30/AFV40)</td><td>AC 800M Controller</td><td>ControlLogix Process Controller</td></tr>
+            <tr><td><strong>Operator HMI</strong></td><td>HIS (Human Interface Station)</td><td>800xA Operator Workplace</td><td>FactoryTalk View SE</td></tr>
+            <tr><td><strong>Engineering IDE</strong></td><td>CENTUM VP / AD Suite</td><td>Control Builder M</td><td>Studio 5000 Logix Designer</td></tr>
+            <tr><td><strong>Remote I/O</strong></td><td>FIO / N-IO</td><td>S800 I/O (ModuleBus / PROFIBUS / PROFINET)</td><td>1756 / FLEX 5000 I/O (EtherNet/IP)</td></tr>
+            <tr><td><strong>Blok Standar Resmi</strong></td><td><code>PVI</code> (Indikator), <code>PID</code>, <code>MLD</code> (Manual Loader), <code>RATIO</code>, <code>ST16</code> (Sequence Table)</td><td>Control Module &amp; Function Block (IEC 61131-3 FBD/ST)</td><td><code>P_Motor</code>, <code>P_VSD</code>, <code>P_Perm</code>, <code>P_PIDE</code> / <code>PPID</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout callout-green">
+        <strong>Kenapa Blok Standar DCS Itu Penting?</strong> Mengacu pada spesifikasi resmi (seperti <code>P_Motor</code> di PlantPAx atau Control Module di ABB 800xA), satu blok standar sudah membawa paket lengkap: mode operasi (<em>Operator / Program / Maintenance / Hand</em>), <em>Permissive</em>, <em>Interlock</em>, deteksi <em>Fail-to-Start / Fail-to-Stop</em>, simulasi pengujian, dan alarm — sehingga engineer tidak perlu menulis ulang ratusan baris ladder untuk setiap motor!
+      </div>
+    `,
+    refs: ['yokogawa_centum', 'abb800xa', 'plantpax', 'iec61131'],
+    rungs: [
+      {
+        number: '000',
+        comment: 'Ilustrasi konsep blok standar motor DCS: Permissive + Interlock + Feedback masuk ke 1 blok',
+        power: true,
+        elements: [
+          { type: 'NO', addr: '{{IN:0}}', label: 'Start_Perm', active: true },
+          { type: 'NO', addr: '{{IN:2}}', label: 'Interlock', active: true },
+          { type: 'COIL', addr: '{{OUT:0}}', label: 'Motor_Out', active: true },
+        ],
+      },
+    ],
+    stCode: `// Konsep Pemanggilan Blok Standar DCS (mis. PlantPAx P_Motor / ABB Control Module)
+// Satu blok menyatukan perintah, Permissive, Interlock, Feedback, & Alarm ke Faceplate HMI:
+PP201_Motor(
+    Inp_RunFdbk  := {{IN:4}},       // Kontak bantu kontaktor dari MCC
+    Inp_PermOK   := Level_GE_40,    // Start Permissive (hanya cek saat Start)
+    Inp_IntlkOK  := SealWater_OK AND EStop_OK, // Process Interlock (cek terus)
+    PCmd_Start   := Seq_Start_PP201,
+    Out_Run      => {{OUT:0}}       // Output ke koil kontaktor / VFD
+);`,
+    fbdText: `[ PVI / AI Scale ] ──► PV ──► [ PID / P_PIDE Block ] ──► CV (4–20 mA) ──► [ Control Valve ]
+                                 ▲          │
+                         SP / Mode (MAN/AUT/CAS) ◄──► [ Faceplate HIS / 800xA / FTView ]`,
+    quiz: {
+      question: 'Menurut spesifikasi resmi Yokogawa CENTUM VP (GS 33J15C10-01EN), apa fungsi blok PVI, PID, dan ST16 di dalam Field Control Station (FCS)?',
+      options: [
+        'Ketiganya hanya untuk mengatur kecerahan layar monitor',
+        'PVI = Indikator nilai proses (Process Variable Indicator), PID = Blok pengendali loop tertutup, dan ST16 = Sequence Table Block untuk kontrol urutan berbasis aturan',
+        'PVI = kabel jaringan, PID = power supply, ST16 = sekering panel',
+      ],
+      answer: 1,
+      explanation: 'Sesuai dokumen resmi Yokogawa GS 33J15C10-01EN, FCS CENTUM VP menyediakan blok fungsi standar seperti PVI (indikator), PID (pengendali), MLD (manual loader), dan ST16/ST16E (Sequence Table) yang langsung terintegrasi ke faceplate HIS.',
+    },
+  },
+
+  {
+    id: 'd2',
+    stage: 'Menengah',
+    level: 'Menengah · Standar DCS & Safety',
+    duration: '16 mnt',
+    title: 'High-Performance HMI (ISA-101), Alarm (IEC 62682) & SIS (IEC 61511)',
+    summary: 'Menguasai 3 standar internasional wajib engineer DCS/PLC di process plant: desain layar operator ISA-101, manajemen alarm ISA-18.2 / IEC 62682, serta pemisahan BPCS vs SIS menurut IEC 61511.',
+    vocab: [
+      { term: 'ISA-101 (IEC 63303)', plain: 'Standar tampilan HMI berkinerja tinggi', desc: 'Mengatur layar operator agar tenang (latar abu-abu lembut saat normal) dan memakai warna cerah HANYA untuk kondisi abnormal/alarm, dengan hirarki 4 level tampilan.' },
+      { term: 'ISA-18.2 / IEC 62682', plain: 'Standar manajemen alarm industri proses', desc: 'Menjamin setiap alarm relevan, punya tindakan jelas bagi operator, terprioritas, dan mencegah Alarm Flood (banjir alarm saat plant trip).' },
+      { term: 'Alarm Shelving & Rationalization', plain: 'Tunda alarm sementara terkendali & Penyaringan alarm', desc: 'Rationalization = menyaring agar hanya alarm penting yang masuk sistem; Shelving = menunda alarm berisik sementara waktu (tercatat & otomatis kembali aktif) saat perbaikan.' },
+      { term: 'BPCS vs SIS (IEC 61511)', plain: 'Sistem kontrol produksi vs Sistem pengaman darurat independen', desc: 'BPCS (DCS/PLC) mengendalikan produksi harian; SIS (ProSafe-RS, AC 800M High Integrity, GuardLogix) berdiri terpisah untuk membawa proses ke kondisi aman (Safe State) saat bahaya.' },
+    ],
+    visualCaption: 'Tiga pilar standar operasi process plant: Hirarki HMI 4-Level (ISA-101), Target Alarm Sehat (IEC 62682), dan Pemisahan BPCS vs SIS (IEC 61511).',
+    trySim: { view: 'plant-sim', label: 'Uji Alarm ACK & Log SOE di Simulasi Plant' },
+    bodyHtml: `
+      <p>Menjadi engineer PLC/DCS yang andal tidak cukup hanya bisa menulis logika — kamu juga wajib memahami <strong>3 standar internasional</strong> yang menjadi acuan audit di hampir semua tambang dan pabrik proses modern:</p>
+      <h3>1. High-Performance HMI — ANSI/ISA-101.01 (IEC 63303)</h3>
+      <ul>
+        <li><strong>Disiplin Warna:</strong> Saat semua mesin berjalan normal, layar HMI modern dibuat <strong>abu-abu/netral yang tenang</strong> (bukan penuh warna hijau/merah menyala atau animasi 3D berlebihan). Warna cerah (merah/kuning/oranye) <strong>dikhususkan hanya untuk kondisi abnormal atau alarm</strong> agar mata operator langsung tertuju ke masalah dalam hitungan detik.</li>
+        <li><strong>Hirarki 4 Level Tampilan:</strong> <code>Level 1</code> (Plant Overview / KPI) → <code>Level 2</code> (Unit Control / Area Proses) → <code>Level 3</code> (Detail Peralatan &amp; Faceplate) → <code>Level 4</code> (Diagnostik / Interlock / I/O).</li>
+      </ul>
+      <h3>2. Alarm Management — IEC 62682:2022 (ANSI/ISA-18.2)</h3>
+      <ul>
+        <li>Setiap alarm harus <strong>Relevan</strong> (butuh tindakan nyata operator, bukan sekadar informasi status biasa), <strong>Tepat Waktu</strong>, dan memiliki <strong>Prioritas</strong> jelas berdasarkan dampak dan waktu respons.</li>
+        <li>Acuan beban alarm sehat pada operasi normal (<em>steady-state</em>): rata-rata <strong>~1 alarm per 10 menit per operator</strong>, dan hindari <strong>Alarm Flood</strong> (&gt;10 alarm dalam 10 menit) yang membuat operator kewalahan saat terjadi gangguan besar.</li>
+      </ul>
+      <h3>3. Functional Safety &amp; SIS — IEC 61511-1:2016</h3>
+      <ul>
+        <li>Standar <strong>IEC 61511</strong> (penerapan IEC 61508 untuk industri proses) mewajibkan <strong>SIS (Safety Instrumented System)</strong> yang menangani fungsi pengaman kritis (<strong>SIF</strong> dengan tingkat <strong>SIL 1–3</strong>) bersifat <strong>independen</strong> dari <strong>BPCS</strong> (DCS/PLC produksi).</li>
+        <li>Contoh perangkat SIS tersertifikasi di lapangan: <strong>Yokogawa ProSafe-RS</strong>, <strong>ABB AC 800M High Integrity</strong>, dan <strong>Allen-Bradley GuardLogix</strong>. Sensor safety, logic solver SIS, dan final element (shutdown valve) dipisah agar kegagalan pada DCS produksi tidak melumpuhkan sistem darurat!</li>
+      </ul>
+    `,
+    refs: ['isa101', 'isa182', 'iec61511', 'yokogawa_centum', 'abb800xa'],
+    rungs: [
+      {
+        number: '000',
+        comment: 'Konsep Alarm Rationalization: tambahkan On-Delay (deadband waktu) agar sinyal berkedip tidak memicu Alarm Flood',
+        power: true,
+        elements: [
+          { type: 'NO', addr: '{{IN:3}}', label: 'Raw_HiHi', active: true },
+          { type: 'TON', addr: '{{TMR:0}}', sub: 'Debounce 2s', active: true },
+          { type: 'COIL', addr: '{{OUT:1}}', label: 'ALM_HiHi', active: true },
+        ],
+      },
+    ],
+    stCode: `// Contoh Alarm Debounce & Prioritas (prinsip IEC 62682 / ISA-18.2)
+// Cegah Chattering Alarm dengan timer tunda 2 detik sebelum tampil ke HMI:
+T_AlmDebounce(IN := (Tank_Level_PV >= 90.0), PT := T#2s);
+IF T_AlmDebounce.Q THEN
+    ALM_Level_HH := TRUE;
+ELSIF Tank_Level_PV <= 85.0 THEN // Hysteresis 5% sebelum alarm pulih (RTN)
+    ALM_Level_HH := FALSE;
+END_IF;`,
+    fbdText: `[ Level PV ≥ 90% ] ──► [ TON Debounce 2s ] ──► [ Alarm Prioritas HIGH (Merah di ISA-101 HMI) ]
+[ Sensor Safety Independen ] ──► [ SIS (ProSafe-RS / AC800M HI / GuardLogix) ] ──► [ Shutdown Valve ]`,
+    quiz: {
+      question: 'Mengapa menurut standar IEC 61511, Safety Instrumented System (SIS seperti ProSafe-RS / AC 800M HI / GuardLogix) dipisahkan dari sistem kontrol produksi harian (BPCS / DCS)?',
+      options: [
+        'Supaya jumlah kabinet di ruang kontrol terlihat lebih banyak',
+        'Agar kegagalan pada DCS/PLC produksi tidak ikut melumpuhkan fungsi pengaman darurat sehingga proses tetap bisa dibawa ke kondisi aman (Safe State)',
+        'Karena DCS tidak bisa membaca sinyal 4–20 mA',
+      ],
+      answer: 1,
+      explanation: 'IEC 61511-1 mensyaratkan independensi antara lapisan kontrol normal (BPCS) dan lapisan proteksi keselamatan (SIS) agar tidak ada titik kegagalan tunggal (single point of failure) yang melumpuhkan kontrol sekaligus pengaman darurat.',
+    },
+  },
 ];
+
 

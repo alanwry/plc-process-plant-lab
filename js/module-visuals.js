@@ -515,6 +515,67 @@ export function renderModuleVisual(moduleId, vendorId) {
     `;
   }
 
+  if (moduleId === 'd1') {
+    return `
+      <svg viewBox="0 0 680 172" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">
+        <text x="340" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">ARSITEKTUR DCS PROCESS PLANT REDUNDAN (CENTUM VP · 800xA · PLANTPAX)</text>
+        <!-- Operator & Engineering Layer -->
+        <rect x="60" y="30" width="230" height="32" rx="6" fill="#e6f2fa" stroke="#0b5c8e" stroke-width="1.5"/>
+        <text x="175" y="50" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0b5c8e">Operator Station (HIS / 800xA / FTView)</text>
+        <rect x="390" y="30" width="230" height="32" rx="6" fill="#e6f2fa" stroke="#0b5c8e" stroke-width="1.5"/>
+        <text x="505" y="50" text-anchor="middle" font-size="9.5" font-weight="700" fill="#0b5c8e">Engineering Station (AD Suite / CBM / Studio 5000)</text>
+
+        <!-- Dual Control Network -->
+        <line x1="175" y1="62" x2="175" y2="82" stroke="#0b5c8e" stroke-width="2"/>
+        <line x1="505" y1="62" x2="505" y2="82" stroke="#0b5c8e" stroke-width="2"/>
+        <line x1="40" y1="80" x2="640" y2="80" stroke="#16a34a" stroke-width="2.4"/>
+        <line x1="40" y1="88" x2="640" y2="88" stroke="#0b5c8e" stroke-width="2.4" stroke-dasharray="6 3"/>
+        <text x="340" y="75" text-anchor="middle" font-size="8.8" font-weight="700" fill="#15803d">Jaringan Kontrol Redundan (Vnet/IP Bus A+B / RNRP / EtherNet/IP DLR)</text>
+
+        <!-- Dual Redundant Controller -->
+        <line x1="210" y1="88" x2="210" y2="106" stroke="#16a34a" stroke-width="2"/>
+        <line x1="470" y1="88" x2="470" y2="106" stroke="#16a34a" stroke-width="2"/>
+        <rect x="80" y="106" width="260" height="36" rx="6" fill="#dcfce7" stroke="#15803d" stroke-width="1.6"/>
+        <text x="210" y="122" text-anchor="middle" font-size="9.5" font-weight="700" fill="#14532d">Controller Redundan (CPU A + CPU B)</text>
+        <text x="210" y="135" text-anchor="middle" font-size="8.5" fill="#166534">FCS / AC 800M / ControlLogix (Hot Standby)</text>
+
+        <rect x="360" y="106" width="240" height="36" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+        <text x="480" y="122" text-anchor="middle" font-size="9.5" font-weight="700" fill="#92400e">Remote I/O (N-IO / S800 / 1756)</text>
+        <text x="480" y="135" text-anchor="middle" font-size="8.5" fill="#78350f">DI/DO 24V · AI/AO 4–20 mA + HART</text>
+
+        <text x="340" y="160" text-anchor="middle" font-size="9" font-weight="600" fill="#475569">Blok Standar: PVI / PID / ST16 (Yokogawa) · Control Module (ABB) · P_Motor / P_PIDE (PlantPAx)</text>
+      </svg>
+    `;
+  }
+
+  if (moduleId === 'd2') {
+    return `
+      <svg viewBox="0 0 680 164" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">
+        <text x="340" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">3 STANDAR UTAMA DCS: ISA-101 (HMI) · IEC 62682 (ALARM) · IEC 61511 (BPCS vs SIS)</text>
+        <rect x="20" y="34" width="202" height="114" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.6"/>
+        <text x="121" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#1e293b">ISA-101 (IEC 63303)</text>
+        <text x="121" y="72" text-anchor="middle" font-size="9" fill="#334155">High-Performance HMI</text>
+        <text x="121" y="88" text-anchor="middle" font-size="8.5" fill="#475569">Normal = Abu-abu tenang</text>
+        <text x="121" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="#dc2626">Warna cerah = HANYA Alarm</text>
+        <text x="121" y="122" text-anchor="middle" font-size="8.5" fill="#475569">Hirarki: L1 → L2 → L3 → L4</text>
+
+        <rect x="239" y="34" width="202" height="114" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+        <text x="340" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#92400e">IEC 62682 (ISA-18.2)</text>
+        <text x="340" y="72" text-anchor="middle" font-size="9" fill="#334155">Alarm Management</text>
+        <text x="340" y="88" text-anchor="middle" font-size="8.5" fill="#78350f">Philosophy &amp; Rationalization</text>
+        <text x="340" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="#b45309">Target: ~1 alarm / 10 mnt</text>
+        <text x="340" y="122" text-anchor="middle" font-size="8.5" fill="#78350f">Cegah Alarm Flood &amp; Chattering</text>
+
+        <rect x="458" y="34" width="202" height="114" rx="6" fill="#fee2e2" stroke="#dc2626" stroke-width="1.6"/>
+        <text x="559" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#991b1b">IEC 61511 (BPCS vs SIS)</text>
+        <text x="559" y="72" text-anchor="middle" font-size="9" fill="#334155">Functional Safety (SIL 1–3)</text>
+        <text x="559" y="88" text-anchor="middle" font-size="8.5" fill="#7f1d1d">SIS Terpisah dari DCS Produksi</text>
+        <text x="559" y="104" text-anchor="middle" font-size="8.5" font-weight="700" fill="#991b1b">ProSafe-RS · AC 800M HI</text>
+        <text x="559" y="122" text-anchor="middle" font-size="8.5" fill="#7f1d1d">AB GuardLogix → Safe State</text>
+      </svg>
+    `;
+  }
+
   // m8: Industrial Network Topology
   return `
     <svg viewBox="0 0 680 148" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">

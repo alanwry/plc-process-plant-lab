@@ -520,7 +520,7 @@ export function mountCommsLab(container, vendorId) {
     schneider: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (offset 100)`,
     allen_bradley: `Register Modbus ↔ ${v.shortName}: INT Array Tag (mis. MB_Data[0])`,
     abb: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (AC500) / MBConnect (AC 800M)`,
-    yokogawa: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (FA-M3) / ALICE-Modbus (CENTUM VP)`,
+    yokogawa: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (FA-M3) / Modul ALE111·ALR121 (CENTUM VP)`,
   };
 
   container.innerHTML = `
