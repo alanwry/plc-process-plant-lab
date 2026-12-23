@@ -228,8 +228,8 @@ function renderHome() {
           <div class="stat-label">Kasus Debug</div>
         </div>
         <div class="stat-box">
-          <div class="stat-num">5</div>
-          <div class="stat-label">Merek PLC</div>
+          <div class="stat-num">${Object.keys(PLC_VENDORS).length}</div>
+          <div class="stat-label">Merek PLC / DCS</div>
         </div>
         <div class="stat-box">
           <div class="stat-num">${GLOSSARY_TERMS.length}</div>
@@ -1006,8 +1006,8 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  // Alt + 1..5 switches PLC vendor anywhere
-  if (e.altKey && ['1', '2', '3', '4', '5'].includes(e.key)) {
+  // Alt + 1..7 switches PLC vendor anywhere
+  if (e.altKey && ['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) {
     const keys = Object.keys(PLC_VENDORS);
     const chosen = keys[Number(e.key) - 1];
     if (chosen) {

@@ -487,6 +487,34 @@ export function renderModuleVisual(moduleId, vendorId) {
     `;
   }
 
+  if (moduleId === 'm9') {
+    return `
+      <svg viewBox="0 0 680 162" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">
+        <text x="340" y="19" text-anchor="middle" font-size="11" font-weight="700" fill="#475569">3 EKOSISTEM UTAMA PROCESS PLANT TAMBANG: ALLEN-BRADLEY · ABB · YOKOGAWA</text>
+        <rect x="20" y="34" width="202" height="112" rx="6" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.6"/>
+        <text x="121" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#991b1b">Allen-Bradley (Rockwell)</text>
+        <text x="121" y="72" text-anchor="middle" font-size="9" fill="#334155">ControlLogix / GuardLogix</text>
+        <text x="121" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#7f1d1d">Local:1:I.Data.0 · AOI</text>
+        <text x="121" y="106" text-anchor="middle" font-size="8.8" font-weight="700" fill="#991b1b">IDE: Studio 5000</text>
+        <text x="121" y="124" text-anchor="middle" font-size="8.5" fill="#475569">EtherNet/IP (CIP) · DLR Ring</text>
+
+        <rect x="239" y="34" width="202" height="112" rx="6" fill="#e6f2fa" stroke="#0b5c8e" stroke-width="1.6"/>
+        <text x="340" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#0b5c8e">ABB (PLC &amp; DCS 800xA)</text>
+        <text x="340" y="72" text-anchor="middle" font-size="9" fill="#334155">AC500 (PLC) · AC 800M (DCS)</text>
+        <text x="340" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#0c4a6e">%IX0.0 / %QX0.0 · S800 I/O</text>
+        <text x="340" y="106" text-anchor="middle" font-size="8.8" font-weight="700" fill="#0b5c8e">Automation / Control Builder M</text>
+        <text x="340" y="124" text-anchor="middle" font-size="8.5" fill="#475569">PROFINET · PROFIBUS · MMS</text>
+
+        <rect x="458" y="34" width="202" height="112" rx="6" fill="#fef3c7" stroke="#b45309" stroke-width="1.6"/>
+        <text x="559" y="54" text-anchor="middle" font-size="10.5" font-weight="700" fill="#92400e">Yokogawa (PLC &amp; DCS)</text>
+        <text x="559" y="72" text-anchor="middle" font-size="9" fill="#334155">FA-M3 · CENTUM VP · ProSafe</text>
+        <text x="559" y="88" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="8.5" fill="#78350f">X00001 / Y00001 / I00001</text>
+        <text x="559" y="106" text-anchor="middle" font-size="8.8" font-weight="700" fill="#92400e">WideField3 · CENTUM VP</text>
+        <text x="559" y="124" text-anchor="middle" font-size="8.5" fill="#475569">Vnet/IP · Modbus · HART · FF</text>
+      </svg>
+    `;
+  }
+
   // m8: Industrial Network Topology
   return `
     <svg viewBox="0 0 680 148" style="width:100%;height:auto;display:block;background:#fafcfe;border:1px solid var(--border-strong);border-radius:6px;">

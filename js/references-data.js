@@ -53,6 +53,22 @@ export const OFFICIAL_REFERENCES = [
     url: 'https://literature.rockwellautomation.com/',
   },
   {
+    id: 'abb',
+    title: 'ABB AC500 (Automation Builder) & System 800xA (AC 800M)',
+    org: 'ABB Process Automation',
+    category: 'Vendor PLC',
+    desc: 'Dokumentasi resmi PLC ABB AC500 berbasis CODESYS (%IX/%QX/%MW), modul S500/S800 I/O, serta DCS System 800xA dan Control Builder M.',
+    url: 'https://new.abb.com/plc/programmable-logic-controllers-plcs',
+  },
+  {
+    id: 'yokogawa',
+    title: 'Yokogawa FA-M3, STARDOM & CENTUM VP DCS Manuals',
+    org: 'Yokogawa Electric Corporation',
+    category: 'Vendor PLC',
+    desc: 'Panduan resmi PLC FA-M3 (WideField3, X/Y/I/D), DCS CENTUM VP (Vnet/IP, N-IO, PID/SEBOL), dan SIS ProSafe-RS.',
+    url: 'https://www.yokogawa.com/solutions/products-and-services/control/',
+  },
+  {
     id: 'modbus',
     title: 'Modbus Application Protocol & TCP Specification',
     org: 'Modbus Organization',
@@ -139,6 +155,11 @@ export const GLOSSARY_TERMS = [
   { category: 'Operasi Lapangan', term: 'Loop Check (FAT / SAT)', plain: 'Uji kesesuaian kabel ujung-ke-ujung', desc: 'Pengujian satu per satu titik sensor lapangan sampai tampil benar di layar SCADA sebelum pabrik dijalankan (commissioning).' },
   { category: 'Operasi Lapangan', term: 'Heartbeat / Comm Watchdog', plain: 'Pulsa pengawas kesehatan jaringan', desc: 'Angka/bit yang terus berdenyut antar PLC dan perangkat jaringan untuk mendeteksi seketika jika kabel Ethernet/Modbus terputus.' },
   { category: 'Operasi Lapangan', term: 'LOTO (Lockout–Tagout)', plain: 'Gembok & label isolasi sumber energi', desc: 'SOP keselamatan mutlak menggembok breaker daya fisik di MCC sebelum personel menyentuh mesin—tidak boleh hanya mengandalkan stop dari PLC.' },
+  { category: 'Operasi Lapangan', term: 'PLC vs DCS', plain: 'Kontroler mesin cepat vs Sistem kontrol pabrik terpadu', desc: 'PLC (mis. Allen-Bradley ControlLogix, ABB AC500, Yokogawa FA-M3) unggul untuk logika cepat/interlock mesin; DCS (mis. ABB System 800xA, Yokogawa CENTUM VP) menyatukan ribuan loop analog/PID, alarm, dan faceplate HMI dalam satu database terpusat.' },
+  { category: 'Operasi Lapangan', term: 'SIS (Safety Instrumented System)', plain: 'Sistem pengaman darurat independen (SIL)', desc: 'Kontroler keselamatan khusus terpisah dari PLC/DCS produksi (seperti Yokogawa ProSafe-RS, ABB AC 800M HI, atau AB GuardLogix) untuk mematikan proses berbahaya secara pasti (Emergency Shutdown / ESD).' },
+  { category: 'Operasi Lapangan', term: 'AOI / Control Module / Function Block', plain: 'Cetakan blok logika siap pakai berulang', desc: 'Di Allen-Bradley disebut AOI (Add-On Instruction), di ABB 800xA disebut Control Module, di Yokogawa CENTUM disebut Function Block — dipakai agar 100 motor/valve memiliki standar logika & faceplate HMI yang seragam.' },
+  { category: 'Operasi Lapangan', term: 'ABB System 800xA & S800 I/O', plain: 'Platform DCS & Remote I/O andalan ABB', desc: 'DCS ABB berbasis controller AC 800M yang diprogram dengan Control Builder M dan terhubung ke kartu S800 I/O lewat PROFIBUS/PROFINET.' },
+  { category: 'Operasi Lapangan', term: 'Yokogawa CENTUM VP & Vnet/IP', plain: 'Platform DCS & jaringan kontrol real-time Yokogawa', desc: 'DCS Yokogawa yang sangat andal di process plant/smelter dengan jaringan kontrol deterministik Vnet/IP (1 Gbps redundan) dan modul pintar N-IO.' },
 ];
 
 export function getReferencesByIds(ids = []) {

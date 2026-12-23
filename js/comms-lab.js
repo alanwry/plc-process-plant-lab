@@ -19,7 +19,7 @@ const PROTOCOLS = [
     topology: 'Bus / Daisy-Chain (RTU) · Star / Ring (TCP)',
     port: 'TCP Port 502 (TCP) · Serial RS-485 (RTU)',
     arch: 'Master–Slave (RTU) / Client–Server (TCP)',
-    vendors: ['schneider', 'mitsubishi', 'omron', 'siemens', 'allen_bradley'],
+    vendors: ['schneider', 'mitsubishi', 'omron', 'siemens', 'allen_bradley', 'abb', 'yokogawa'],
     usage: 'Protokol lintas-merek paling populer di process plant untuk membaca Power Meter, VFD/Inverter, Soft Starter, Temperature Controller, dan integrasi antar PLC beda merek.',
     basics: [
       '4 area memori klasik: <strong>0x Coils</strong> (DO, Read/Write), <strong>1x Discrete Inputs</strong> (DI, Read-Only), <strong>3x Input Registers</strong> (AI 16-bit, Read-Only), dan <strong>4x Holding Registers</strong> (16-bit, Read/Write).',
@@ -43,7 +43,7 @@ const PROTOCOLS = [
     topology: 'Star, Tree, Ring (via Managed Switch & Router)',
     port: 'TCP (reliabel, handshake) · UDP (cepat, tanpa handshake)',
     arch: 'Peer-to-Peer / Client–Server',
-    vendors: ['mitsubishi', 'siemens', 'omron', 'schneider', 'allen_bradley'],
+    vendors: ['mitsubishi', 'siemens', 'omron', 'schneider', 'allen_bradley', 'abb', 'yokogawa'],
     usage: 'Fondasi pengalamatan logis (IP Address, Subnet Mask, Gateway) agar laptop engineering, PLC, HMI, SCADA, dan server Historian bisa saling menemukan.',
     basics: [
       '<strong>IPv4 Address</strong> terdiri dari 4 angka (0–255), contoh <code>192.168.10.10</code>. Digabung dengan <strong>Subnet Mask</strong> (mis. <code>255.255.255.0</code> atau <code>/24</code>) untuk menentukan bagian <em>Network ID</em> dan <em>Host ID</em>.',
@@ -67,7 +67,7 @@ const PROTOCOLS = [
     topology: 'Star, Line, DLR (Device Level Ring), PRP/HSR',
     port: 'EtherNet/IP: TCP 44818 (Explicit) · UDP 2222 (I/O)',
     arch: 'Producer–Consumer / Scanner–Adapter',
-    vendors: ['allen_bradley', 'omron', 'schneider', 'mitsubishi', 'siemens'],
+    vendors: ['allen_bradley', 'omron', 'schneider', 'mitsubishi', 'siemens', 'abb', 'yokogawa'],
     usage: 'Tulang punggung fisik jaringan pabrik modern. Versi protokol <strong>EtherNet/IP</strong> sangat dominan di tambang besar (Rockwell/Allen-Bradley & Omron) untuk Remote I/O dan VFD.',
     basics: [
       '<strong>Industrial Ethernet vs Ethernet Kantor:</strong> versi industri memakai konektor kokoh (M12/RJ45 logam), kabel berpelindung (<em>shielded</em> tahan noise VFD), suhu kerja -40°C s.d. +75°C, dan power 24 VDC redundan pada switch.',
@@ -91,7 +91,7 @@ const PROTOCOLS = [
     topology: 'Star, Line (Daisy-Chain 2-Port), MRP Ring',
     port: 'EtherType 0x8892 (Real-Time) · UDP 34964',
     arch: 'IO-Controller (PLC) ↔ IO-Device (Remote I/O, VFD)',
-    vendors: ['siemens'],
+    vendors: ['siemens', 'abb'],
     usage: 'Standar utama ekosistem Siemens (S7-1200/S7-1500) untuk komunikasi super cepat ke Remote I/O ET200SP/MP, VFD Sinamics, HMI Comfort, dan instrumen pintar.',
     basics: [
       'PROFINET melewati lapisan TCP/IP untuk data I/O siklis (langsung di Layer 2 Ethernet) sehingga sangat deterministik dan cepat (<strong>PROFINET RT</strong> & <strong>IRT</strong> untuk motion).',
@@ -139,7 +139,7 @@ const PROTOCOLS = [
     topology: 'Star / Client–Server / PubSub (Purdue Level 2 → 4)',
     port: 'TCP Port 4840 (default)',
     arch: 'Server (PLC/Kepware) ↔ Client (SCADA/MES/Historian)',
-    vendors: ['siemens', 'allen_bradley', 'omron', 'schneider', 'mitsubishi'],
+    vendors: ['siemens', 'allen_bradley', 'omron', 'schneider', 'mitsubishi', 'abb', 'yokogawa'],
     usage: 'Standar modern independen platform untuk menyalurkan data produksi, alarm, tren historian (PI/Ignition), dan analitik KPI dari PLC/DCS ke level manajemen tanpa ketergantungan Windows DCOM (berbeda dari OPC Classic).',
     basics: [
       '<strong>Multi-Platform & Terbuka:</strong> berjalan di Windows, Linux, maupun langsung tertanam di CPU PLC modern (seperti Siemens S7-1500, Omron NX, Schneider M262).',
@@ -163,7 +163,7 @@ const PROTOCOLS = [
     topology: 'Point-to-Point (1 instrumen = 1 loop) · Multidrop (jarang)',
     port: 'Modulasi FSK Bell 202 (1200 Hz = bit 1 · 2200 Hz = bit 0)',
     arch: 'Master (AI Card / HART Communicator) ↔ Slave (Transmitter)',
-    vendors: ['mitsubishi', 'siemens', 'allen_bradley', 'schneider', 'omron'],
+    vendors: ['mitsubishi', 'siemens', 'allen_bradley', 'schneider', 'omron', 'abb', 'yokogawa'],
     usage: 'Standar wajib instrumen process plant (Level, Pressure, Flow, Temperature Transmitter & Smart Valve Positioner) untuk membaca diagnostik dan kalibrasi tanpa memutus sinyal 4–20 mA.',
     basics: [
       '<strong>Sinyal Tumpangan (Superimposed):</strong> sinyal digital AC kecil (±0.5 mA) berfrekuensi 1200/2200 Hz ditumpangkan di atas arus DC 4–20 mA. Karena nilai rata-rata gelombang AC = 0, sinyal analog 4–20 mA tidak terganggu!',
@@ -519,6 +519,8 @@ export function mountCommsLab(container, vendorId) {
     omron: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (Data Memory)`,
     schneider: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (offset 100)`,
     allen_bradley: `Register Modbus ↔ ${v.shortName}: INT Array Tag (mis. MB_Data[0])`,
+    abb: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (AC500) / MBConnect (AC 800M)`,
+    yokogawa: `Register Modbus ↔ ${v.shortName}: ${v.addr.word(100)} (FA-M3) / ALICE-Modbus (CENTUM VP)`,
   };
 
   container.innerHTML = `

@@ -73,7 +73,9 @@ const VENDOR_TERMS = {
   siemens: { inCom: '1M', outCom: '1L / L+', inLabel: 'Terminal 1M (common input)', note: 'Siemens S7-1200 DI: 1M ke 0V (M) untuk sensor PNP, atau ke +24V untuk sensor NPN. Cek manual tipe modul.' },
   omron: { inCom: 'COM', outCom: 'COM', inLabel: 'Terminal COM input', note: 'Omron: banyak tipe input DC bisa dipilih polaritas COM-nya. Lihat label di CPU/modul.' },
   schneider: { inCom: 'COM0', outCom: 'COM0 (out)', inLabel: 'Terminal COM0 input', note: 'Schneider Modicon M221/M241: pilih COM sesuai sink/source modul. Lihat diagram di sisi unit.' },
-  allen_bradley: { inCom: 'COM', outCom: 'VAC/VDC', inLabel: 'Terminal COM input', note: 'Allen-Bradley Micro800/CompactLogix: modul DC input sinking atau sourcing; pilih sensor yang cocok dengan katalog modul.' },
+  allen_bradley: { inCom: 'COM', outCom: 'VAC/VDC', inLabel: 'Terminal COM input', note: 'Allen-Bradley Micro800/CompactLogix/ControlLogix: modul DC input sinking (1756-IB16) atau sourcing; cocokkan sensor PNP/NPN dengan katalog modul.' },
+  abb: { inCom: 'ZP / M', outCom: 'UP / L+', inLabel: 'Terminal ZP/M (common input)', note: 'ABB AC500 (S500 I/O) & AC 800M (S800 I/O): terminal UP = +24VDC, ZP = 0VDC. Kartu DI standar (mis. DI810/DI524) menerima sinyal +24V (PNP) dengan ZP ke 0V.' },
+  yokogawa: { inCom: 'COM', outCom: 'COM', inLabel: 'Terminal COM input', note: 'Yokogawa FA-M3 & CENTUM VP (N-IO/FIO): banyak modul DI DC bersifat bi-directional (bisa sink/source tergantung polaritas COM). Cek wiring diagram kartu di kabinet.' },
 };
 
 const state = {

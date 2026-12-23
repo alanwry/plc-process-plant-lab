@@ -1247,4 +1247,80 @@ Last_Counter      := Remote_Heartbeat_Counter;
       explanation: 'Software PLC atau Force I/O TIDAK PERNAH boleh menggantikan isolasi energi fisik (LOTO). Kegagalan modul output atau salah klik online dapat memutar motor dan membahayakan nyawa pekerja.',
     },
   },
+
+  {
+    id: 'm9',
+    stage: 'Menengah',
+    level: 'Menengah · Siap Site',
+    duration: '16 mnt',
+    title: 'Ekosistem Plant Tambang: ABB, Allen-Bradley & Yokogawa (PLC vs DCS)',
+    summary: 'Mengenal 3 platform paling dominan di process plant tambang besar — perbedaan PLC, DCS, dan SIS, serta cara cepat beradaptasi dengan Studio 5000, ABB 800xA/AC500, dan Yokogawa CENTUM VP/FA-M3.',
+    vocab: [
+      { term: 'PLC vs DCS', plain: 'Kontroler mesin cepat vs Sistem kontrol pabrik terpadu', desc: 'PLC fokus pada kecepatan logika diskrit & interlock mesin/skid; DCS menyatukan ribuan loop PID, faceplate HMI, alarm, dan historian dalam satu database terpusat.' },
+      { term: 'SIS (Safety Instrumented System)', plain: 'Kontroler keselamatan darurat independen', desc: 'Sistem pengaman tersertifikasi SIL (mis. AB GuardLogix, ABB AC 800M HI, Yokogawa ProSafe-RS) yang terpisah dari kontroler produksi.' },
+      { term: 'AOI / Control Module / Function Block', plain: 'Template blok standar motor & valve', desc: 'Cetakan blok logika yang dipakai berulang agar 100 motor/valve memiliki perilaku interlock, alarm, dan tampilan HMI yang seragam.' },
+      { term: 'Online Edit vs Download', plain: 'Ubah logika tanpa matikan plant vs Hentikan CPU', desc: 'Di pabrik berjalan 24/7, perubahan kecil dilakukan lewat Online Edit (tanpa stop produksi), bukan Full Download yang mematikan semua output!' },
+    ],
+    visualCaption: 'Perbandingan arsitektur & ekosistem 3 platform utama process plant tambang: Allen-Bradley (Rockwell), ABB, dan Yokogawa.',
+    trySim: { view: 'reference', label: 'Buka Tabel Perbandingan 7 Platform PLC/DCS' },
+    bodyHtml: `
+      <p>Di process plant tambang skala besar (seperti PT Amman Mineral, Freeport, atau smelter nikel/tembaga), sangat jarang hanya ada satu merek kontroler. Biasanya <strong>Crusher / Conveyor / Skid Vendor</strong> memakai <strong>Allen-Bradley (Rockwell)</strong> atau <strong>ABB AC500</strong>, sedangkan area <strong>Mill, Flotation, Thickener, hingga Smelter</strong> dikendalikan oleh <strong>DCS ABB System 800xA (AC 800M)</strong> atau <strong>Yokogawa CENTUM VP</strong>.</p>
+      <div class="table-wrap" style="margin:12px 0;">
+        <table class="data-table">
+          <thead><tr><th>Platform</th><th>Seri Utama</th><th>Software IDE</th><th>Gaya Alamat / Blok</th><th>Jaringan Andalan</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Allen-Bradley (AB)</strong></td><td>ControlLogix / CompactLogix / GuardLogix</td><td>Studio 5000 (RSLogix 5000)</td><td>Tag-Based (<code>Local:1:I.Data.0</code>, <code>AOI</code>)</td><td>EtherNet/IP (CIP), DLR Ring</td></tr>
+            <tr><td><strong>ABB</strong></td><td>AC500 (PLC) · AC 800M / 800xA (DCS)</td><td>Automation Builder · Control Builder M</td><td>IEC <code>%IX/%QX/%MW</code> · Control Module (FBD/ST)</td><td>PROFINET, PROFIBUS DP, Modbus TCP, MMS</td></tr>
+            <tr><td><strong>Yokogawa</strong></td><td>FA-M3 / STARDOM (PLC) · CENTUM VP (DCS) · ProSafe-RS (SIS)</td><td>WideField3 · CENTUM VP Engineering</td><td><code>X00001 / Y00001 / I00001 / D0001</code> · Blok <code>PID/PVI</code></td><td>Vnet/IP (1 Gbps), Modbus TCP, HART, FF</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Tips Hari Pertama Engineer di Site</h3>
+      <ol>
+        <li><strong>Jangan panik melihat beda software:</strong> Logika dasarnya 100% sama (NO/NC, Seal-In, Permissive, Interlock, Timer, 4–20 mA, PID). Yang berbeda hanya cara menamai alamat dan letak menunya.</li>
+        <li><strong>Waspada sebelum klik Download:</strong> Selalu pastikan kamu sedang melakukan <em>Upload</em> (ambil program dari PLC ke laptop) atau <em>Go Online</em> (monitoring saja), BUKAN <em>Download</em> yang bisa menimpa program pabrik atau memutus operasi!</li>
+        <li><strong>Pelajari Standar Blok Perusahaan:</strong> Di plant besar, motor/valve tidak ditulis manual dari nol — melainkan memakai <strong>AOI</strong> (AB), <strong>Control Module / Process Portal</strong> (ABB 800xA), atau <strong>Function Block</strong> (Yokogawa CENTUM).</li>
+      </ol>
+    `,
+    refs: ['rockwell', 'abb', 'yokogawa', 'iec61131'],
+    rungs: [
+      {
+        number: '000',
+        comment: 'Logika standar motor yang sama persis — coba ganti Merek PLC di kanan atas (AB / ABB / Yokogawa)!',
+        power: true,
+        elements: [
+          { type: 'NO', addr: '{{IN:0}}', label: 'Start_Cmd', active: true },
+          { type: 'NO', addr: '{{IN:1}}', label: 'Perm_OK', active: true },
+          { type: 'NO', addr: '{{IN:2}}', label: 'ILK_OK', active: true },
+          { type: 'COIL', addr: '{{OUT:0}}', label: 'Motor_Run', active: true },
+        ],
+      },
+    ],
+    stCode: `// Prinsip IEC 61131-3 lintas ABB (AC500/800M), Allen-Bradley (Studio 5000), & Yokogawa
+// Ganti dropdown Merek PLC di kanan atas untuk melihat konversi alamat otomatis:
+// Input Start : {{IN:0}}
+// Input ILK   : {{IN:2}}
+// Output Cmd  : {{OUT:0}}
+// Analog AI   : {{AI:0}}
+
+IF {{IN:0}} AND {{IN:1}} AND {{IN:2}} THEN
+    {{OUT:0}} := TRUE;
+ELSIF NOT {{IN:2}} THEN
+    {{OUT:0}} := FALSE;
+END_IF;`,
+    fbdText: `[ {{IN:0}} Start ] ──┐
+[ {{IN:1}} Perm  ] ──┼──( Standard Motor Block: AOI / Control Module / FB )──► {{OUT:0}} (Run_Cmd)
+[ {{IN:2}} ILK   ] ──┘                                                   └──► Faceplate HMI CCR`,
+    quiz: {
+      question: 'Kamu baru pertama kali diminta membuka program PLC Allen-Bradley / ABB / Yokogawa yang sedang aktif menjalankan pabrik 24/7 hanya untuk mengecek penyebab alarm. Menu apa yang HARUS kamu pilih di laptop engineering?',
+      options: [
+        'Full Download ke CPU agar program di laptop masuk ke PLC',
+        'Go Online / Upload (monitoring saja tanpa mengubah atau menghentikan CPU)',
+        'Ubah sakelar kunci CPU ke posisi STOP lalu format memori',
+      ],
+      answer: 1,
+      explanation: 'Aturan emas engineer lapangan: saat inspeksi/troubleshooting di plant yang sedang beroperasi, selalu lakukan Go Online / Upload terlebih dahulu. Jangan pernah melakukan Full Download tanpa izin Change Management dan jadwal shutdown!',
+    },
+  },
 ];
+

@@ -9,18 +9,20 @@ Workbench web interaktif berbahasa Indonesia untuk belajar pemrograman **PLC dar
 
 ## Fitur Utama
 
-### 1. Multi-PLC Addressing Switcher (`Alt + 1..5`)
-Pilih merek PLC di bilah atas, maka seluruh diagram Ladder, Structured Text, FBD, Simulator, Lab Wiring, Tabel 4–20 mA, dan Watch Table otomatis menyesuaikan standar pengalamatan merek tersebut:
+### 1. Multi-PLC / DCS Addressing Switcher (`Alt + 1..7`)
+Pilih merek PLC/DCS di bilah atas, maka seluruh diagram Ladder, Structured Text, FBD, Simulator, Lab Wiring, Tabel 4–20 mA, dan Watch Table otomatis menyesuaikan standar pengalamatan merek tersebut:
 - **Mitsubishi MELSEC** (`X0`, `Y0`, `M0`, `T0`, `C0`, `D100` — oktal X/Y, raw `0–4000`)
 - **Siemens SIMATIC** (`I0.0`, `Q0.0`, `M0.0`, `TON_1`, `IW64` — raw `0–27648`)
 - **Omron SYSMAC** (`0.00`, `100.00`, `W0.00`, `TIM000`, `D100`)
 - **Schneider Modicon** (`%I0.0`, `%Q0.0`, `%M0`, `%TM0`, `%IW1.0` — raw `0–10000`)
 - **Allen-Bradley Logix** (`Local:1:I.Data.0`, `Local:2:O.Data.0`, Tag-Based — raw `4000–20000`)
+- **ABB AC500 / AC 800M (800xA DCS)** (`%IX0.0`, `%QX0.0`, `%MX0.0`, `%MW0` — CODESYS / Control Builder M, raw `0–27648`)
+- **Yokogawa FA-M3 / STARDOM / CENTUM VP (DCS)** (`X00001`, `Y00001`, `I00001`, `D0001` — WideField3 / CENTUM VP, raw `0–4000`)
 
-### 2. Kurikulum Terstruktur — 17 Modul (Fondasi Nol → Basic → Menengah)
+### 2. Kurikulum Terstruktur — 18 Modul (Fondasi Nol → Basic → Menengah)
 - **Tahap 1 · Fondasi Nol (4 Modul):** Anatomi panel & *Scan Cycle*, listrik 24 VDC / *Dry vs Wet Contact* / sensor *PNP vs NPN*, sistem bilangan Biner/Oktal/Hex & tipe data (`BOOL`, `INT`, `DINT`, `REAL`), serta 4 sinyal pabrik (`DI/DO/AI/AO`) & kode P&ID (`LT`, `PT`, `FV`, `ZSO`).
 - **Tahap 2 · Pemrograman Dasar (7 Modul):** Kontak `NO`/`NC` & logika `AND/OR/NOT`, tombol *Momentary* + *Seal-In* + *Fail-Safe E-Stop*, *Latching* (`SET`/`RST`) & larangan *Double Coil*, Timer (`TON`/`TOF`/`TP`) & *Rising Edge* (`|P|`), Counter (`CTU`/`CTD`) + `MOV` + Komparator, standar motor pabrik (`Local/Remote`, `Run Feedback`, *Fail-to-Start*), serta modul khusus **Permissive vs Process Interlock vs Safety Trip**.
-- **Tahap 3 · Kontrol Proses Menengah (6 Modul):** Bahasa IEC 61131-3 (`LD/ST/FBD`) & *Hysteresis*, *State Machine* konveyor & *Duty/Standby*, modul khusus **Auto Sequence Start–Stop Bertahap & Purge Timer**, scaling analog 4–20 mA + NAMUR NE43, kontrol *PID* + *Direct/Reverse* + *Bumpless Transfer*, serta komunikasi industri & SOP **LOTO**.
+- **Tahap 3 · Kontrol Proses Menengah (7 Modul):** Bahasa IEC 61131-3 (`LD/ST/FBD`) & *Hysteresis*, *State Machine* konveyor & *Duty/Standby*, modul khusus **Auto Sequence Start–Stop Bertahap & Purge Timer**, scaling analog 4–20 mA + NAMUR NE43, kontrol *PID* + *Direct/Reverse* + *Bumpless Transfer*, komunikasi industri & SOP **LOTO**, serta modul khusus **Ekosistem Plant Tambang: ABB, Allen-Bradley & Yokogawa (PLC vs DCS vs SIS)**.
 - Setiap modul dilengkapi **kartu padanan Istilah Profesional ↔ Bahasa Awam**, **ilustrasi SVG**, perbandingan **LD / ST / FBD** dengan tombol *Salin Kode*, tombol **Praktikkan di Simulator**, referensi manual resmi, dan kuis.
 
 ### 3. Ladder Logic Simulator Lengkap — 11 Skenario + Panduan Praktik
