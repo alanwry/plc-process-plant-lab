@@ -72,3 +72,12 @@ python3 -m http.server 8080
 ```
 
 Lalu buka `http://localhost:8080` di browser.
+
+### 8. Gaya Simbol Ladder Asli per Platform, Pemilih IDE & Info Platform Seri PLC
+- **Simbol Ladder Autentik per Platform/IDE:**
+  - **Allen-Bradley (Studio 5000 / RSLogix):** kontak `] [` & `]/[`, One-Shot `[ONS]`, Latch `(L)` / Unlatch `(U)`, blok Timer/Counter dengan pin `EN` & `DN`.
+  - **Mitsubishi (GX Works3 / GX Works2 / GX Developer):** kontak `|↑|`, `[SET]`/`[RST]`, dan Timer/Counter kurung lebar `( T0 K50 )` pada mode GX Works2/GX Developer.
+  - **Siemens (TIA Portal / STEP 7):** blok IEC ber-header biru dengan pin `IN`/`Q`.
+  - **Omron (Sysmac Studio / CX-Programmer):** koil bundar & kotak `[TIM]`/`[CNT]`/`[RSET]` pada mode CX-Programmer vs blok IEC pada Sysmac Studio.
+  - **ABB (Automation Builder / Control Builder M)**, **Yokogawa (WideField3 / CENTUM VP / STARDOM)**, dan **Schneider (EcoStruxure)**.
+- **Menu Baru — Info Platform & Katalog Seri PLC/DCS:** ilustrasi rak/modul hardware untuk 7 platform + daftar seri aktif terbaru hingga generasi 2025/2026 (*ControlLogix 5590/5580, CompactLogix 5380, ABB AC500 V3/XC/S & AC 800M, Yokogawa FA-M3/STARDOM/CENTUM VP/ProSafe-RS, Siemens S7-1200 G2/S7-1500, Mitsubishi FX5U/iQ-R, Omron NX102/NJ501, Schneider Modicon M580*) lengkap dengan spek singkat, IDE, dan tempat penggunaannya.

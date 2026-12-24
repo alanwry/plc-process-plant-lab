@@ -113,6 +113,46 @@ export const IDE_PROFILES = {
   },
 };
 
+export const IDE_CHOICES = {
+  mitsubishi: [
+    { id: 'gxworks3', label: 'GX Works3 (FX5U / iQ-R)', note: 'IDE modern Mitsubishi mendukung Structured Ladder & FBD/LD, Built-in Ethernet, dan Global Label.' },
+    { id: 'gxworks2', label: 'GX Works2 (FX3U / Q / L)', note: 'IDE klasik sangat populer di pabrik; simbol Timer/Counter berbentuk kurung lebar ( T0 K50 ) dan [SET]/[RST].' },
+    { id: 'gxdev', label: 'GX Developer (Legacy FX / A)', note: 'IDE generasi lawas untuk mesin lama; tampilan ladder sederhana berbasis instruksi kurung & kotak.' },
+  ],
+  siemens: [
+    { id: 'tiaportal', label: 'TIA Portal (S7-1200 / S7-1500)', note: 'Totally Integrated Automation: satu software untuk PLC, HMI WinCC, dan VFD Sinamics; blok IEC ber-header biru.' },
+    { id: 'step7', label: 'SIMATIC Manager STEP 7 v5.x (S7-300/400)', note: 'IDE klasik yang masih banyak dipakai di plant eksisting & sistem DCS PCS 7.' },
+  ],
+  allen_bradley: [
+    { id: 'studio5000', label: 'Studio 5000 Logix Designer (5580/5590/5380)', note: 'IDE utama ControlLogix & CompactLogix modern; simbol ] [ , ]/[ , (L)/(U) , [ONS] , dan blok Timer EN/DN.' },
+    { id: 'rslogix5000', label: 'RSLogix 5000 (Legacy ControlLogix v20)', note: 'Versi sebelum berganti nama menjadi Studio 5000; antarmuka & simbol ladder hampir identik.' },
+    { id: 'rslogix500', label: 'RSLogix 500 (SLC 500 / MicroLogix)', note: 'Untuk PLC lawas SLC 500 / MicroLogix; memakai file-based addressing (I:0/0, O:0/0, B3:0/0, T4:0).' },
+    { id: 'ccw', label: 'Connected Components Workbench / CCW (Micro800)', note: 'Software gratis Rockwell khusus seri Micro810/820/850/870 (gaya IEC 61131-3).' },
+  ],
+  abb: [
+    { id: 'autobuilder', label: 'ABB Automation Builder (AC500 · CODESYS)', note: 'IDE PLC AC500/eCo/XC/S berbasis CODESYS IEC 61131-3 (%IX/%QX/%MW).' },
+    { id: 'cbm', label: 'Control Builder M (System 800xA · AC 800M)', note: 'IDE DCS ABB System 800xA untuk controller AC 800M & S800 I/O (berbasis Control Module & FBD/ST).' },
+  ],
+  yokogawa: [
+    { id: 'widefield3', label: 'WideField3 (FA-M3 / FA-M3V PLC)', note: 'IDE khusus PLC Yokogawa FA-M3 dengan alamat 5 digit (X00001/Y00001/I00001) dan blok [TMR]/[CNT].' },
+    { id: 'centumvp', label: 'CENTUM VP Engineering / AD Suite (DCS)', note: 'Engineering suite DCS CENTUM VP (FCS, Control Drawing PVI/PID/ST16, HIS Graphics).' },
+    { id: 'logicdesigner', label: 'Logic Designer (STARDOM FCN / FCJ)', note: 'IDE berbasis IEC 61131-3 untuk Autonomous Controller STARDOM FCN-500 / FCN-RTU.' },
+  ],
+  omron: [
+    { id: 'sysmac', label: 'Sysmac Studio (NX / NJ Series)', note: 'IDE terpadu modern Omron untuk mesin cepat (EtherCAT + EtherNet/IP) dengan blok IEC 61131-3.' },
+    { id: 'cxp', label: 'CX-Programmer (CP1 / CJ2 / CS1)', note: 'IDE klasik Omron; memakai koil bundar, [TIM 0000 #50], [CNT], dan [SET]/[RSET].' },
+  ],
+  schneider: [
+    { id: 'machine_expert', label: 'EcoStruxure Machine Expert (M241/M251/M262)', note: 'IDE berbasis CODESYS untuk PLC mesin & IIoT Schneider (Modbus TCP, OPC UA).' },
+    { id: 'control_expert', label: 'EcoStruxure Control Expert / Unity Pro (M340/M580)', note: 'IDE kelas proses & tambang untuk PAC Modicon M340 & M580 ePAC.' },
+    { id: 'machine_basic', label: 'EcoStruxure Machine Expert - Basic (M221)', note: 'Software ringan & gratis khusus PLC mikro Modicon M221.' },
+  ],
+};
+
+export function getIdeChoices(vendorId) {
+  return IDE_CHOICES[vendorId] || IDE_CHOICES.mitsubishi;
+}
+
 export function getIdeProfile(vendorId) {
   return IDE_PROFILES[vendorId] || IDE_PROFILES.mitsubishi;
 }

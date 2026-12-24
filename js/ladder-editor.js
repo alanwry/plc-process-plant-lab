@@ -6,8 +6,8 @@
  */
 
 import { getVendor } from './plc-vendors.js';
-import { renderLadderSVG } from './ladder-renderer.js';
-import { getIdeProfile, sameSubnet24 } from './ide-profiles.js';
+import { renderLadderSVG, setLadderRenderStyle } from './ladder-renderer.js';
+import { getIdeProfile, getIdeChoices, sameSubnet24 } from './ide-profiles.js';
 
 const EDITOR_STORAGE = 'plc_manual_ladder_v2';
 
@@ -529,6 +529,12 @@ function generateSTCode(v) {
 
 function renderIdePanel(v) {
   const ide = getIdeProfile(v.id);
+  const choices = getIdeChoices(v.id);
+  if (!choices.some((c) => c.id === edState.ideVariant)) {
+    edState.ideVariant = choices[0].id;
+  }
+  const activeChoice = choices.find((c) => c.id === edState.ideVariant) || choices[0];
+  setLadderRenderStyle(v.id, activeChoice.id);
   const activeNode = ide.tree.find((t) => t.id === edState.ideNode) || ide.tree[2];
   const net = checkCommHealth();
 
@@ -579,12 +585,17 @@ function renderIdePanel(v) {
 
   return `
     <div class="surface" style="border-left:4px solid var(--accent);">
-      <div class="surface-header" style="margin-bottom:10px;">
+      <div class="surface-header" style="margin-bottom:10px;gap:10px;">
         <div>
-          <div class="surface-title">Menu &amp; Baris Setingan IDE: ${ide.ideName}</div>
-          <div class="surface-subtitle">Klik cabang <em>Project Tree</em> di kiri seperti di software asli <strong>${v.shortName}</strong>. Setting IP/Register pada tab <strong>Komunikasi</strong> langsung terhubung ke blok Ladder!</div>
+          <div class="surface-title">Software IDE &amp; Baris Setingan: ${activeChoice.label}</div>
+          <div class="surface-subtitle">${activeChoice.note}</div>
         </div>
-        <span class="tag tag-slate mono">${ide.commReadBlock} / ${ide.commWriteBlock}</span>
+        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+          <label style="font-size:11.5px;font-weight:700;color:var(--ink-muted);">Pilih IDE:</label>
+          <select id="ideVariantSel" class="num-input" style="width:auto;font-family:var(--font-sans);font-weight:600;padding:4px 8px;">
+            ${choices.map((c) => `<option value="${c.id}" ${c.id === activeChoice.id ? 'selected' : ''}>${c.label}</option>`).join('')}
+          </select>
+        </div>
       </div>
       <div class="grid-2" style="grid-template-columns:minmax(220px,0.9fr) minmax(0,1.6fr);gap:14px;align-items:start;">
         <div style="display:flex;flex-direction:column;gap:4px;background:#f8fafc;padding:8px;border:1px solid var(--border-subtle);border-radius:8px;">
@@ -816,6 +827,11 @@ export function mountLadderEditor(container, vendorId) {
   `;
 
   // IDE Project Tree & Comm Config bindings
+  container.querySelector('#ideVariantSel')?.addEventListener('change', (e) => {
+    edState.ideVariant = e.target.value;
+    setLadderRenderStyle(vendorId, edState.ideVariant);
+    mountLadderEditor(container, vendorId);
+  });
   container.querySelectorAll('[data-ide-node]').forEach((btn) => {
     btn.addEventListener('click', () => { edState.ideNode = btn.dataset.ideNode; mountLadderEditor(container, vendorId); });
   });

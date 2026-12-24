@@ -5,13 +5,14 @@
 import { PLC_VENDORS, getVendor, resolveAddrTokens } from './plc-vendors.js';
 import { CURRICULUM_MODULES } from './curriculum-data.js';
 import { DEBUG_CASES } from './debug-cases.js';
-import { renderLadderSVG } from './ladder-renderer.js';
+import { renderLadderSVG, setLadderRenderStyle } from './ladder-renderer.js';
 import { mountLadderSim, stopLadderSim, setLadderSimScenario } from './ladder-sim.js';
 import { mountPlantSim, stopPlantSim } from './plant-sim.js';
 import { mountAnalogPid } from './analog-pid.js';
 import { mountCommsLab } from './comms-lab.js';
 import { mountWiringLab } from './wiring-lab.js';
 import { mountExamCheatSheet } from './exam-cheatsheet.js';
+import { mountPlatformCatalog } from './platform-catalog.js';
 import { mountLadderEditor, stopLadderEditor } from './ladder-editor.js';
 import { renderModuleVisual } from './module-visuals.js';
 import { OFFICIAL_REFERENCES, GLOSSARY_TERMS, getReferencesByIds } from './references-data.js';
@@ -100,6 +101,7 @@ function resolveRungs(rungs, vendorId) {
 
 function updateChrome() {
   const v = getVendor(appState.progress.vendor);
+  setLadderRenderStyle(v.id);
   vendorSelect.value = v.id;
 
   const totalMods = CURRICULUM_MODULES.length;
@@ -929,6 +931,14 @@ function renderCurrentView() {
       break;
     case 'debug':
       renderDebug();
+      break;
+    case 'platforms':
+      mountPlatformCatalog(mainContent, appState.progress.vendor, (vId) => {
+        appState.progress.vendor = vId;
+        saveProgress();
+        renderCurrentView();
+        showToast(`Merek PLC aktif: ${getVendor(vId).name}`);
+      });
       break;
     case 'reference':
       renderReference();

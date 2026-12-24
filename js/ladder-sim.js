@@ -7,8 +7,8 @@
  */
 
 import { getVendor } from './plc-vendors.js';
-import { renderLadderSVG } from './ladder-renderer.js';
-import { getIdeProfile, sameSubnet24 } from './ide-profiles.js';
+import { renderLadderSVG, setLadderRenderStyle } from './ladder-renderer.js';
+import { getIdeProfile, getIdeChoices, sameSubnet24 } from './ide-profiles.js';
 
 const simState = {
   scenario: 'dol',
@@ -1332,6 +1332,12 @@ export function mountLadderSim(container, vendorId) {
     { id: 'analog_cmp', label: '14. Analog 4–20 mA + CMP' },
   ];
 
+  const ideChoices = getIdeChoices(vendorId);
+  if (!ideChoices.some((c) => c.id === simState.ideVariant)) {
+    simState.ideVariant = ideChoices[0].id;
+  }
+  setLadderRenderStyle(vendorId, simState.ideVariant);
+
   const switchDefs = getScenarioSwitchDefs(v);
 
   container.innerHTML = `
@@ -1340,7 +1346,12 @@ export function mountLadderSim(container, vendorId) {
         <h1>Ladder Logic Simulator Lengkap (14 Skenario)</h1>
         <p>Uji langsung <strong>TON/TOF/TP</strong>, <strong>CTU/CTD</strong>, <strong>PNP/NPN</strong>, <strong>VFD</strong>, <strong>Permissive &amp; Interlock</strong>, <strong>Auto Sequence</strong>, hingga <strong>Komunikasi TCP/Modbus &amp; Analog 4–20 mA</strong>.</p>
       </div>
-      <span class="tag tag-blue">Platform: ${v.name}</span>
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <label style="font-size:11.5px;font-weight:700;color:var(--ink-muted);">IDE:</label>
+        <select id="simIdeSel" class="num-input" style="width:auto;font-family:var(--font-sans);font-weight:600;padding:4px 8px;">
+          ${ideChoices.map((c) => `<option value="${c.id}" ${c.id === simState.ideVariant ? 'selected' : ''}>${c.label}</option>`).join('')}
+        </select>
+      </div>
     </div>
 
     <div class="surface">
@@ -1466,6 +1477,11 @@ export function mountLadderSim(container, vendorId) {
   `;
 
   // Bind controls
+  container.querySelector('#simIdeSel')?.addEventListener('change', (e) => {
+    simState.ideVariant = e.target.value;
+    setLadderRenderStyle(currentVendorId, simState.ideVariant);
+    renderDynamicParts();
+  });
   container.querySelectorAll('[data-cpu-mode]').forEach((btn) => {
     btn.addEventListener('click', () => { simState.cpuMode = btn.dataset.cpuMode; mountLadderSim(container, currentVendorId); });
   });
