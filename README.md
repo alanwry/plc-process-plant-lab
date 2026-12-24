@@ -1,6 +1,6 @@
-# PLC Process Plant Lab
+# PLC & DCS Process Plant Lab
 
-Workbench web interaktif berbahasa Indonesia untuk belajar pemrograman **PLC dari Nol (hal terkecil di panel) sampai Menengah (siap kerja di lapangan)** dengan studi kasus **Process Plant pertambangan** (*crushing*, *conveyor*, *sump tank*, pompa *slurry duty/standby*, *interlock* & *permissive* MCC/CCR, *auto sequence* + *purge*, scaling **4–20 mA**, pengujian **PID**, komunikasi industri, wiring fisik ↔ ladder, hingga prosedur keselamatan **LOTO**).
+Workbench web interaktif berbahasa Indonesia untuk belajar pemrograman **PLC dari Nol sampai Menengah & Dasar DCS** dengan studi kasus **Process Plant pertambangan** (*crushing*, *conveyor*, *sump tank*, pompa *slurry duty/standby*, *interlock* & *permissive* MCC/CCR, *auto sequence* + *purge*, scaling **4–20 mA**, pengujian **PID**, komunikasi industri, wiring fisik ↔ ladder, simbol asli **7 platform PLC/DCS** termasuk **Allen-Bradley, ABB & Yokogawa**, hingga standar **ISA-101, IEC 62682, IEC 61511** dan **LOTO**).
 
 - **Live Web (GitHub Pages):** https://alanwry.github.io/plc-process-plant-lab/
 - **Stack:** Vanilla HTML, CSS, dan ES Modules JavaScript (tanpa build step, langsung jalan di browser maupun GitHub Pages).

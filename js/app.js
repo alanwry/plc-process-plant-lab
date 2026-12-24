@@ -208,8 +208,8 @@ function renderHome() {
   mainContent.innerHTML = `
     <section class="hero-banner">
       <div>
-        <h1>Selamat Datang di PLC Process Plant Lab</h1>
-        <p>Workbench belajar mandiri untuk menguasai PLC <strong>dari hal paling mendasar</strong> (isi panel 24 VDC, sensor PNP/NPN, bit/word, kontak NO/NC) hingga <strong>level siap kerja di process plant tambang</strong> (interlock motor MCC/CCR, konveyor seri, scaling 4–20 mA, PID, komunikasi Modbus/PROFINET/EtherNet/IP, dan LOTO).</p>
+        <h1>Selamat Datang di PLC &amp; DCS Process Plant Lab</h1>
+        <p>Workbench belajar mandiri untuk menguasai <strong>PLC &amp; dasar DCS</strong> dari hal paling mendasar (isi panel 24 VDC, wiring fisik ↔ ladder, PNP/NPN, NO/NC) hingga <strong>siap kerja di process plant tambang</strong> (<strong>Allen-Bradley, ABB, Yokogawa</strong> + 4 merek lain, interlock &amp; permissive, sequence, 4–20 mA &amp; PID, komunikasi industri, serta standar ISA-101, IEC 62682 &amp; IEC 61511).</p>
         <div class="hero-actions">
           <button class="btn btn-primary" id="btnHeroResume">
             ${doneCount === 0 ? `Mulai dari Modul 1 (${nextMod.title.split(',')[0]})` : `Lanjut Modul ${nextIdx}: ${nextMod.title.slice(0, 32)}…`}
