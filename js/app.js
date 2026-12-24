@@ -212,7 +212,7 @@ function renderHome() {
           <button class="btn btn-primary" id="btnHeroResume">
             ${doneCount === 0 ? `Mulai dari Modul 1 (${nextMod.title.split(',')[0]})` : `Lanjut Modul ${nextIdx}: ${nextMod.title.slice(0, 32)}…`}
           </button>
-          <button class="btn btn-secondary" data-go="ladder-sim">Simulator (11 Skenario)</button>
+          <button class="btn btn-secondary" data-go="ladder-sim">Simulator (14 Skenario)</button>
           <button class="btn btn-secondary" data-go="wiring">Lab Wiring</button>
           <button class="btn btn-secondary" data-go="plant-sim">HMI Process Plant</button>
           <button class="btn btn-secondary" data-go="exam">Ujian &amp; Buku Saku</button>

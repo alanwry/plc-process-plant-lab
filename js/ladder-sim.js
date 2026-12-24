@@ -8,6 +8,7 @@
 
 import { getVendor } from './plc-vendors.js';
 import { renderLadderSVG } from './ladder-renderer.js';
+import { getIdeProfile, sameSubnet24 } from './ide-profiles.js';
 
 const simState = {
   scenario: 'dol',
@@ -66,6 +67,26 @@ const simState = {
   seqStep: 0, // 0=Idle, 10=Sirine, 20=CV102, 30=CV101, 40=Feeder, 50=Purge
   seqTmr: 0,
 
+  // Scenario 12: Comm TCP/Modbus in Ladder
+  commPlcIp: '192.168.10.10',
+  commTargetIp: '192.168.10.40',
+  commPort: 502,
+  commReg: '40101',
+  commPollAcc: 0,
+  commPacketCnt: 0,
+  commOk: false,
+  commErr: false,
+
+  // Scenario 13: Heartbeat & Watchdog
+  hbPulseAcc: 0,
+  hbBit: false,
+  hbWatchdogAcc: 0,
+  hbAlarm: false,
+
+  // Scenario 14: Analog 4-20 mA + Hysteresis + NAMUR Wire Break
+  analogMa: 12.0,
+  analogWireBreak: false,
+
   // Outputs
   out0: false,
   out1: false,
@@ -92,6 +113,7 @@ export function setLadderSimScenario(scenarioId) {
   const allowed = [
     'dol', 'ton', 'timers', 'ctuctd', 'pnpnpn', 'vfd',
     'permissive', 'sequence', 'duty', 'conveyor', 'fwdrev',
+    'comm_tcp', 'comm_hb', 'analog_cmp',
   ];
   if (allowed.includes(alias)) {
     simState.scenario = alias;
@@ -345,6 +367,54 @@ function stepLogic(dt) {
     const nextRev = (x4 || simState.out1) && safe && !nextFwd;
     simState.out0 = nextFwd;
     simState.out1 = nextRev;
+  } else if (s === 'comm_tcp') {
+    // x0=Enable Polling, x3=Simulasi Kabel Putus
+    const net = sameSubnet24(simState.commPlcIp, simState.commTargetIp, '255.255.255.0');
+    const linkOk = net.ok && !x3;
+    if (x0) {
+      simState.commPollAcc += dt;
+      if (simState.commPollAcc >= 1.5) {
+        simState.commPollAcc = 0;
+        if (linkOk) simState.commPacketCnt += 1;
+      }
+      simState.commOk = linkOk;
+      simState.commErr = !linkOk;
+    } else {
+      simState.commPollAcc = 0;
+      simState.commOk = false;
+      simState.commErr = false;
+    }
+    simState.out0 = simState.commOk;
+    simState.out1 = simState.commErr;
+  } else if (s === 'comm_hb') {
+    // x0=Run Command, x3=Simulasi Link Jaringan Putus
+    if (!x3) {
+      simState.hbPulseAcc += dt;
+      if (simState.hbPulseAcc >= 0.8) {
+        simState.hbPulseAcc = 0;
+        simState.hbBit = !simState.hbBit;
+        simState.hbWatchdogAcc = 0;
+      }
+      simState.hbAlarm = false;
+    } else {
+      simState.hbWatchdogAcc = Math.min(3.0, simState.hbWatchdogAcc + dt);
+      if (simState.hbWatchdogAcc >= 3.0) simState.hbAlarm = true;
+    }
+    simState.out0 = x0 && !simState.hbAlarm; // Fail-safe OFF jika comm lost > 3s
+    simState.out1 = simState.hbAlarm;
+  } else if (s === 'analog_cmp') {
+    // Analog 4-20 mA -> % level + Hysteresis Start >= 80%, Stop <= 30% + Wire Break < 3.6 mA
+    const wb = simState.analogMa < 3.6;
+    simState.analogWireBreak = wb;
+    const pct = Math.max(0, Math.min(100, ((simState.analogMa - 4) / 16) * 100));
+    if (wb || !x2) {
+      simState.out0 = false;
+    } else if (pct >= 80) {
+      simState.out0 = true;
+    } else if (pct <= 30) {
+      simState.out0 = false;
+    }
+    simState.out1 = wb;
   }
 
   recordWaveform();
@@ -708,6 +778,87 @@ function buildScenarioRungs(v) {
     ];
   }
 
+  if (s === 'comm_tcp') {
+    const ide = getIdeProfile(v.id);
+    return [
+      {
+        number: '000',
+        comment: `Blok Komunikasi ${ide.commReadBlock} (TCP/Modbus) baca VFD ${simState.commTargetIp}:${simState.commPort} Reg ${simState.commReg}`,
+        leftRailOn: run, power: simState.commOk,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Poll_En', active: x0, forced: isForced('in0') },
+          { type: ide.commReadBlock, addr: `${simState.commTargetIp}:${simState.commPort}`, sub: simState.commOk ? `OK · Pkt#${simState.commPacketCnt}` : simState.commErr ? 'ERR: Timeout!' : 'Idle', active: simState.commOk },
+          { type: 'COIL', addr: aOut(0), label: 'Comm_OK', active: simState.out0, wireActive: simState.commOk },
+        ],
+      },
+      {
+        number: '001',
+        comment: 'Alarm Putus Komunikasi / Beda Subnet aktif jika polling gagal',
+        leftRailOn: run, power: simState.commErr,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Poll_En', active: x0, forced: isForced('in0') },
+          { type: 'NC', addr: aOut(0), label: 'Comm_OK', active: simState.commErr },
+          { type: 'COIL', addr: aOut(1), label: 'ALM_CommErr', active: simState.out1, wireActive: simState.commErr },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'comm_hb') {
+    return [
+      {
+        number: '000',
+        comment: `Watchdog Heartbeat: jika bit detak diam selama 3.0 detik → ALM_CommLost (${simState.hbWatchdogAcc.toFixed(1)}s / 3.0s)`,
+        leftRailOn: run, power: simState.hbAlarm,
+        elements: [
+          { type: 'NO', addr: aIn(3), label: 'Link_Lost', active: x3, forced: isForced('in3') },
+          { type: 'TON', addr: aTmr(0), sub: `${simState.hbWatchdogAcc.toFixed(1)}s / 3.0s`, active: simState.hbAlarm },
+          { type: 'COIL', addr: aOut(1), label: 'ALM_CommLost', active: simState.out1, wireActive: simState.hbAlarm },
+        ],
+      },
+      {
+        number: '001',
+        comment: 'Proteksi Fail-Safe: motor otomatis berhenti jika Watchdog Komunikasi trip',
+        leftRailOn: run, power: simState.out0,
+        elements: [
+          { type: 'NO', addr: aIn(0), label: 'Remote_Run', active: x0, forced: isForced('in0') },
+          { type: 'NC', addr: aOut(1), label: 'ALM_CommLost', active: simState.out0 },
+          { type: 'COIL', addr: aOut(0), label: 'Motor_Safe', active: simState.out0, wireActive: simState.out0 },
+        ],
+      },
+    ];
+  }
+
+  if (s === 'analog_cmp') {
+    const pct = Math.max(0, Math.min(100, ((simState.analogMa - 4) / 16) * 100));
+    return [
+      {
+        number: '000',
+        comment: `Hysteresis Level Sump (${pct.toFixed(0)}% / ${simState.analogMa.toFixed(1)} mA): Start ≥ 80%, Stop ≤ 30%`,
+        leftRailOn: run, power: simState.out0,
+        elements: [
+          {
+            type: 'BRANCH', activeTop: pct >= 80 && !simState.analogWireBreak, activeBottom: simState.out0, activeOut: (pct >= 80 && !simState.analogWireBreak) || simState.out0,
+            top: [{ type: 'NO', addr: 'CMP ≥ 80%', label: 'Lvl_High', active: pct >= 80 && !simState.analogWireBreak }],
+            bottom: [{ type: 'NO', addr: aOut(0), label: 'Seal_Pump', active: simState.out0 }],
+          },
+          { type: 'NO', addr: 'CMP > 30%', label: 'Not_Low', active: pct > 30 && !simState.analogWireBreak },
+          { type: 'NC', addr: aOut(1), label: 'Wire_Break', active: !simState.analogWireBreak && simState.out0 },
+          { type: 'COIL', addr: aOut(0), label: 'Pump_Auto', active: simState.out0, wireActive: simState.out0 },
+        ],
+      },
+      {
+        number: '001',
+        comment: 'Diagnostik NAMUR NE43: Arus < 3.6 mA langsung aktifkan Alarm Wire Break & matikan pompa',
+        leftRailOn: run, power: simState.analogWireBreak,
+        elements: [
+          { type: 'CMP', addr: `${v.addr.analogIn(0)} < 3.6mA`, sub: `${simState.analogMa.toFixed(1)} mA`, active: simState.analogWireBreak },
+          { type: 'COIL', addr: aOut(1), label: 'ALM_WireBrk', active: simState.out1, wireActive: simState.analogWireBreak },
+        ],
+      },
+    ];
+  }
+
   // fwdrev
   const safe = x1 && x2 && !x3;
   return [
@@ -901,6 +1052,23 @@ function getScenarioSwitchDefs(v) {
       { key: 'in2', addr: v.addr.input(2), name: 'E-Stop Darurat (NC)', normalVal: true, momentaryCapable: false, isFault: false },
     ];
   }
+  if (s === 'comm_tcp') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'Enable Polling TCP/Modbus', normalVal: false, momentaryCapable: false, isFault: false },
+      { key: 'in3', addr: v.addr.input(3), name: 'Simulasi Kabel LAN Putus', normalVal: false, momentaryCapable: false, isFault: true },
+    ];
+  }
+  if (s === 'comm_hb') {
+    return [
+      { key: 'in0', addr: v.addr.input(0), name: 'Perintah Run Remote', normalVal: false, momentaryCapable: false, isFault: false },
+      { key: 'in3', addr: v.addr.input(3), name: 'Simulasi Link Jaringan Putus', normalVal: false, momentaryCapable: false, isFault: true },
+    ];
+  }
+  if (s === 'analog_cmp') {
+    return [
+      { key: 'in2', addr: v.addr.input(2), name: 'E-Stop (NC Fail-Safe)', normalVal: true, momentaryCapable: false, isFault: false },
+    ];
+  }
 
   const list = [
     {
@@ -935,6 +1103,9 @@ const SCENARIO_GUIDES = {
   duty: 'Nyalakan Auto Request → Pompa Duty (PP-201) menyala. Sekarang nyalakan Overload Trip PP-201 → lihat Pompa Standby (PP-202) langsung mengambil alih otomatis!',
   conveyor: 'Nyalakan Seq_Start → hanya CV-102 Hilir yang jalan. Baru setelah CV-102 Run Feedback = 1, CV-101 Hulu diizinkan menyala. Jika Hilir mati, Hulu ikut mati seketika.',
   fwdrev: 'Nyalakan PB Open (Forward) → Valve_Open menyala. Coba tekan PB Close (Reverse) saat masih Open → tertahan oleh NC Interlock Silang! Tekan Stop dulu baru bisa Reverse.',
+  comm_tcp: 'Nyalakan Enable Polling → blok komunikasi membaca VFD tiap 1.5 detik (Pkt# naik). Coba ubah IP Target ke subnet beda (mis. 192.168.20.40) atau aktifkan Simulasi Kabel Putus → ALM_CommErr langsung menyala!',
+  comm_hb: 'Nyalakan Perintah Run Remote → motor berjalan aman selama Heartbeat berdenyut. Aktifkan Simulasi Link Jaringan Putus selama 3 detik → Watchdog Timer memicu ALM_CommLost & mematikan motor (Fail-Safe)!',
+  analog_cmp: 'Geser slider 4–20 mA naik sampai ≥ 80% (≥16.8 mA) → Pompa menyala! Turunkan ke 50% → pompa TETAP jalan (Hysteresis). Baru mati saat ≤ 30% (≤8.8 mA). Geser ke < 3.6 mA → Alarm Wire Break NAMUR NE43!',
 };
 
 function renderExtraPanel(v) {
@@ -942,6 +1113,33 @@ function renderExtraPanel(v) {
   const guideHtml = SCENARIO_GUIDES[s]
     ? `<div class="callout" style="margin:0 0 10px;font-size:12.5px;"><strong>Cara Uji Skenario Ini:</strong> ${SCENARIO_GUIDES[s]}</div>`
     : '';
+  if (s === 'comm_tcp') {
+    const net = sameSubnet24(simState.commPlcIp, simState.commTargetIp, '255.255.255.0');
+    return `${guideHtml}
+      <div class="surface" style="margin:0 0 12px;padding:12px 14px;background:#f8fafc;">
+        <div class="grid-3" style="gap:8px;align-items:end;">
+          <div><label style="font-size:11px;font-weight:700;color:var(--ink-muted)">IP PLC (${v.shortName})</label><input class="num-input" id="simCommPlcIp" value="${simState.commPlcIp}" /></div>
+          <div><label style="font-size:11px;font-weight:700;color:var(--ink-muted)">IP Target VFD/Remote</label><input class="num-input" id="simCommTargetIp" value="${simState.commTargetIp}" /></div>
+          <div><label style="font-size:11px;font-weight:700;color:var(--ink-muted)">Status Subnet</label><div><span class="tag ${net.ok ? 'tag-green' : 'tag-red'}">${net.reason}</span></div></div>
+        </div>
+      </div>
+    `;
+  }
+  if (s === 'analog_cmp') {
+    const pct = Math.max(0, Math.min(100, ((simState.analogMa - 4) / 16) * 100));
+    const raw = Math.round(v.rawMin + ((simState.analogMa - 4) / 16) * (v.rawMax - v.rawMin));
+    return `${guideHtml}
+      <div class="surface" style="margin:0 0 12px;padding:12px 14px;background:#f8fafc;">
+        <div class="slider-row" style="margin:0;">
+          <div class="slider-label">
+            <span>Sensor Level 4–20 mA (${v.addr.analogIn(0)} · Raw=${raw})</span>
+            <span class="mono" id="simAnalogLbl">${simState.analogMa.toFixed(1)} mA (${pct.toFixed(0)}%)</span>
+          </div>
+          <input type="range" id="simAnalogSlider" min="0" max="21" step="0.2" value="${simState.analogMa}" />
+        </div>
+      </div>
+    `;
+  }
   if (s === 'pnpnpn') {
     return `${guideHtml}
       <div class="callout ${simState.plcComMode === '0V' ? 'callout-green' : 'callout-warn'}" style="margin:0 0 12px;">
@@ -1129,6 +1327,9 @@ export function mountLadderSim(container, vendorId) {
     { id: 'duty', label: '9. Duty/Standby Pump' },
     { id: 'conveyor', label: '10. Conveyor Interlock' },
     { id: 'fwdrev', label: '11. Forward–Reverse' },
+    { id: 'comm_tcp', label: '12. Komunikasi TCP/Modbus' },
+    { id: 'comm_hb', label: '13. Heartbeat Watchdog' },
+    { id: 'analog_cmp', label: '14. Analog 4–20 mA + CMP' },
   ];
 
   const switchDefs = getScenarioSwitchDefs(v);
@@ -1136,8 +1337,8 @@ export function mountLadderSim(container, vendorId) {
   container.innerHTML = `
     <div class="page-header">
       <div>
-        <h1>Ladder Logic Simulator Lengkap (11 Skenario)</h1>
-        <p>Uji langsung <strong>TON/TOF/TP</strong>, <strong>CTU/CTD</strong>, <strong>PNP/NPN</strong>, <strong>VFD</strong>, <strong>Permissive &amp; Interlock</strong>, hingga <strong>Auto Sequence</strong> lengkap dengan kontrol CPU, Force I/O, dan Logic Analyzer.</p>
+        <h1>Ladder Logic Simulator Lengkap (14 Skenario)</h1>
+        <p>Uji langsung <strong>TON/TOF/TP</strong>, <strong>CTU/CTD</strong>, <strong>PNP/NPN</strong>, <strong>VFD</strong>, <strong>Permissive &amp; Interlock</strong>, <strong>Auto Sequence</strong>, hingga <strong>Komunikasi TCP/Modbus &amp; Analog 4–20 mA</strong>.</p>
       </div>
       <span class="tag tag-blue">Platform: ${v.name}</span>
     </div>
@@ -1292,6 +1493,22 @@ export function mountLadderSim(container, vendorId) {
       renderDynamicParts();
     });
   }
+  container.querySelector('#simCommPlcIp')?.addEventListener('change', (e) => {
+    simState.commPlcIp = e.target.value;
+    mountLadderSim(container, currentVendorId);
+  });
+  container.querySelector('#simCommTargetIp')?.addEventListener('change', (e) => {
+    simState.commTargetIp = e.target.value;
+    mountLadderSim(container, currentVendorId);
+  });
+  container.querySelector('#simAnalogSlider')?.addEventListener('input', (e) => {
+    simState.analogMa = Number(e.target.value);
+    const pct = Math.max(0, Math.min(100, ((simState.analogMa - 4) / 16) * 100));
+    const lbl = container.querySelector('#simAnalogLbl');
+    if (lbl) lbl.textContent = `${simState.analogMa.toFixed(1)} mA (${pct.toFixed(0)}%)`;
+    if (simState.cpuMode === 'RUN') stepLogic(0);
+    renderDynamicParts();
+  });
 
   container.querySelectorAll('[data-act-input]').forEach((btn) => {
     const k = btn.dataset.actInput;

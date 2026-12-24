@@ -25,9 +25,9 @@ Pilih merek PLC/DCS di bilah atas, maka seluruh diagram Ladder, Structured Text,
 - **Tahap 3 · Kontrol Proses Menengah & DCS (9 Modul):** Bahasa IEC 61131-3 (`LD/ST/FBD`) & *Hysteresis*, *State Machine* konveyor & *Duty/Standby*, modul khusus **Auto Sequence Start–Stop Bertahap & Purge Timer**, scaling analog 4–20 mA + NAMUR NE43, kontrol *PID* + *Direct/Reverse* + *Bumpless Transfer*, komunikasi industri & SOP **LOTO**, **Ekosistem Plant Tambang (ABB, Allen-Bradley & Yokogawa)**, **Arsitektur DCS (ABB 800xA, Yokogawa CENTUM VP & Rockwell PlantPAx)**, serta **High-Performance HMI (ISA-101), Alarm Management (IEC 62682 / ISA-18.2) & SIS (IEC 61511)**.
 - Setiap modul dilengkapi **kartu padanan Istilah Profesional ↔ Bahasa Awam**, **ilustrasi SVG**, perbandingan **LD / ST / FBD** dengan tombol *Salin Kode*, tombol **Praktikkan di Simulator**, **20 tautan referensi standar & manual resmi terverifikasi**, dan kuis.
 
-### 3. Ladder Logic Simulator Lengkap — 11 Skenario + Panduan Praktik
+### 3. Ladder Logic Simulator Lengkap — 14 Skenario + Panduan Praktik
 - **Kontrol CPU & I/O:** Mode `RUN`, `STOP`, `+1 Scan`, kecepatan *Normal / Lambat*, mode sakelar *Klik Kunci* vs *Tekan-Lepas Pegas (Momentary)*, fitur **Force I/O (`FRC`)**, grafik gelombang waktu (**Logic Analyzer 4-Channel**), panduan langkah uji di tiap skenario, dan *Sandbox* logika cepat.
-- **11 Skenario Siap Uji:**
+- **14 Skenario Siap Uji:**
   1. DOL Motor Starter (Seal-In)
   2. Timer Sirine Pre-Start (`TON`)
   3. **Komparasi Timer (`TON`, `TOF`, `TP`)** bersamaan pada 1 input + gelombang
@@ -39,6 +39,9 @@ Pilih merek PLC/DCS di bilah atas, maka seluruh diagram Ladder, Structured Text,
   9. Duty/Standby Slurry Pump (Auto-Changeover)
   10. Conveyor Interlock (Hilir–Hulu)
   11. Forward–Reverse Motorized Valve (Cross-Interlock)
+  12. **Komunikasi TCP / Modbus langsung di Ladder** (IP PLC ↔ IP Target, cek subnet otomatis, simulasi kabel LAN putus & alarm timeout)
+  13. **Heartbeat & Watchdog Jaringan** (deteksi putus koneksi > 3 detik → Fail-Safe OFF)
+  14. **Analog 4–20 mA + Komparator Hysteresis + Wire Break NAMUR NE43**
 
 ### 4. Lab Wiring: Ladder ↔ Kabel Fisik Panel
 - Visualisasi berdampingan **wiring kabel fisik di panel** dan **simbol ladder di PLC**:

@@ -21,7 +21,12 @@ const COLORS = {
   forceText: '#ffffff',
 };
 
-const BLOCK_TYPES = new Set(['TON', 'TOF', 'TP', 'CTU', 'CTD', 'CMP', 'MOV', 'ADD', 'VFD']);
+const BLOCK_TYPES = new Set([
+  'TON', 'TOF', 'TP', 'CTU', 'CTD', 'CMP', 'MOV', 'ADD', 'VFD',
+  'COMM_RD', 'COMM_WR', 'MB_CLIENT', 'MB_WRITE', 'MSG_RD', 'MSG_WR',
+  'ETH_MOD_RD', 'ETH_MOD_WR', 'MB_RD', 'MB_WR', 'MODBUS_RD', 'MODBUS_WR',
+  'NX_MB_RD', 'NX_MB_WR', 'READ_VAR', 'WRITE_VAR',
+]);
 
 function escapeXml(str) {
   return String(str ?? '')
@@ -127,7 +132,9 @@ function drawBlock(x, y, el, energized) {
   parts += `<rect x="${x + 10}" y="${top}" width="${w}" height="${h}" rx="4" fill="${bg}" stroke="${border}" stroke-width="2" />`;
   parts += `<line x1="${x + 10}" y1="${top + 17}" x2="${x + 10 + w}" y2="${top + 17}" stroke="${border}" stroke-width="1" stroke-opacity="0.35" />`;
   parts += `<text x="${x + 10 + w / 2}" y="${top + 13}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" fill="${border}">${escapeXml(el.type)}</text>`;
-  parts += `<text x="${x + 10 + w / 2}" y="${top + 29}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.8" font-weight="600" fill="${COLORS.addr}">${escapeXml(el.addr)}</text>`;
+  const addrStr = String(el.addr || '');
+  const addrFs = addrStr.length > 13 ? 7.6 : addrStr.length > 10 ? 8.6 : 9.8;
+  parts += `<text x="${x + 10 + w / 2}" y="${top + 29}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="${addrFs}" font-weight="600" fill="${COLORS.addr}">${escapeXml(addrStr)}</text>`;
   parts += `<text x="${x + 10 + w / 2}" y="${top + 42}" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="9.2" fill="${COLORS.label}">${escapeXml(el.sub || '')}</text>`;
   return parts;
 }
